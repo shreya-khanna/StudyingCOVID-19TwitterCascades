@@ -14,6 +14,7 @@ venv/
 # Data output
 *.csv
 !data/**/*.csv
+data/cache/
 
 # OS
 .DS_Store

@@ -1,4 +1,5 @@
 import os
+import pickle
 import re
 import numpy as np
 import pandas as pd
@@ -17,7 +18,38 @@ from nltk.sentiment.vader import SentimentIntensityAnalyzer
 ROOT = Path(r"c:\Users\khann\CSAI1\ProjectsJMD\SocComp")
 DATA_DIR = ROOT / "data"
 FIG_DIR = ROOT / "figures"
+CACHE_DIR = DATA_DIR / "cache"
 FIG_DIR.mkdir(exist_ok=True)
+CACHE_DIR.mkdir(exist_ok=True)
+
+FULL_RUN = os.getenv("OFFLINE_FULL_RUN", "0") == "1"
+MAX_DEEP_CLAIMS = int(os.getenv("OFFLINE_MAX_DEEP_CLAIMS", "5"))
+MAX_SHALLOW_CLAIMS = int(os.getenv("OFFLINE_MAX_SHALLOW_CLAIMS", "5"))
+MAX_PAIRS_PER_CLAIM = int(os.getenv("OFFLINE_MAX_PAIRS_PER_CLAIM", "400"))
+
+
+def load_cache(filename):
+    path = CACHE_DIR / filename
+    if not path.exists():
+        return {}
+    with path.open("rb") as handle:
+        return pickle.load(handle)
+
+
+def save_cache(filename, values):
+    path = CACHE_DIR / filename
+    with path.open("wb") as handle:
+        pickle.dump(values, handle, protocol=pickle.HIGHEST_PROTOCOL)
+
+
+if FULL_RUN:
+    print("--> Full run enabled.")
+else:
+    print(
+        "--> Reproducible sample enabled: "
+        f"{MAX_DEEP_CLAIMS} deep + {MAX_SHALLOW_CLAIMS} shallow claims, "
+        f"up to {MAX_PAIRS_PER_CLAIM} pairs per claim."
+    )
 
 # Set clean aesthetic styling for plots
 sns.set_theme(style="whitegrid", font="sans-serif")
@@ -47,7 +79,24 @@ covid_df = df_prop[df_prop["group"].isin([0, 1])].copy()
 covid_df["depth"] = pd.to_numeric(covid_df["depth"], errors="coerce").fillna(0).astype(int)
 covid_df["like_count"] = pd.to_numeric(covid_df["like_count"], errors="coerce").fillna(0)
 covid_df["retweet_count"] = pd.to_numeric(covid_df["retweet_count"], errors="coerce").fillna(0)
-covid_df["engagement"] = covid_df["like_count"] + 3.0 * covid_df["retweet_count"]
+comment_candidates = ["comment_count", "comments", "reply_count", "replies"]
+comment_column = next(
+    (column for column in comment_candidates if column in covid_df.columns),
+    None,
+)
+if comment_column is None:
+    covid_df["comment_count"] = 0.0
+    print("Comment/reply count is not available; engagement excludes comments.")
+else:
+    covid_df["comment_count"] = pd.to_numeric(
+        covid_df[comment_column], errors="coerce"
+    ).fillna(0)
+    print(f"Using {comment_column!r} as the comment/reply count.")
+covid_df["engagement"] = (
+    covid_df["like_count"]
+    + 3.0 * covid_df["retweet_count"]
+    + 2.0 * covid_df["comment_count"]
+)
 covid_df["claim_type"] = covid_df["group"].map({0: "COVID True", 1: "COVID Fake"})
 
 print(f"Total COVID posts loaded: {len(covid_df):,}")
@@ -57,6 +106,10 @@ print("--> Extracting parent-child cascade pairs...")
 pairs = []
 for claim_num, cdf in covid_df.groupby("claim_number"):
     by_id = {int(row["tweet_id"]): row for _, row in cdf.dropna(subset=["tweet_id"]).iterrows()}
+    origin_rows = cdf.sort_values(["depth", "create_date"], na_position="last")
+    origin = origin_rows.iloc[0]
+    origin_id = int(origin["tweet_id"])
+    origin_text = str(origin["post_text"]) if pd.notna(origin["post_text"]) else ""
     for _, child in cdf.iterrows():
         pid = child["parent_id"]
         if pd.isna(pid) or int(pid) == 0:
@@ -78,61 +131,147 @@ for claim_num, cdf in covid_df.groupby("claim_number"):
                 "tweet_id": int(child["tweet_id"]),
                 "like_count": child["like_count"],
                 "retweet_count": child["retweet_count"],
+                "comment_count": child["comment_count"],
                 "engagement": child["engagement"],
                 "parent_text": p_text,
                 "child_text": c_text,
+                "origin_id": origin_id,
+                "origin_text": origin_text,
             })
 
 pairs_df = pd.DataFrame(pairs)
 print(f"Total parent-child propagation pairs: {len(pairs_df):,}")
 
-# For comprehensive offline scoring, take all deep cascades (depth >= 4) + representative sample of shallow claims
-deep_claims = pairs_df[pairs_df["depth"] >= 4]["claim_number"].unique().tolist()
-sampled_claims = deep_claims + list(set(pairs_df["claim_number"].unique()) - set(deep_claims))[:25]
-working_pairs = pairs_df[pairs_df["claim_number"].isin(sampled_claims)].copy().reset_index(drop=True)
+# Select claims deterministically, keeping deep and shallow cascades represented.
+claim_summary = (
+    pairs_df.groupby("claim_number")
+    .agg(max_depth=("depth", "max"), pair_count=("tweet_id", "size"))
+    .reset_index()
+)
+if FULL_RUN:
+    sampled_claims = claim_summary["claim_number"].tolist()
+else:
+    deep_claims = (
+        claim_summary[claim_summary["max_depth"] >= 4]
+        .sort_values(["max_depth", "pair_count", "claim_number"], ascending=[False, False, True])
+        .head(MAX_DEEP_CLAIMS)["claim_number"]
+        .tolist()
+    )
+    shallow_claims = (
+        claim_summary[claim_summary["max_depth"] < 4]
+        .sort_values(["max_depth", "pair_count", "claim_number"], ascending=[True, False, True])
+        .head(MAX_SHALLOW_CLAIMS)["claim_number"]
+        .tolist()
+    )
+    sampled_claims = deep_claims + shallow_claims
+
+working_pairs = pairs_df[pairs_df["claim_number"].isin(sampled_claims)].copy()
+if not FULL_RUN:
+    working_pairs = (
+        working_pairs.sort_values(["claim_number", "depth", "tweet_id"])
+        .groupby("claim_number", group_keys=False)
+        .head(MAX_PAIRS_PER_CLAIM)
+    )
+working_pairs = working_pairs.reset_index(drop=True)
 print(f"Working universe for offline scoring: {len(working_pairs):,} pairs across {len(sampled_claims)} claims.")
+
+# Compare each post with every other post in its cascade, not only its parent.
+cascade_engagement = (
+    covid_df.groupby("claim_number")["engagement"]
+    .agg(
+        cascade_mean_engagement="mean",
+        cascade_median_engagement="median",
+        cascade_max_engagement="max",
+    )
+    .reset_index()
+)
+working_pairs = working_pairs.merge(cascade_engagement, on="claim_number", how="left")
+working_pairs["engagement_vs_cascade_mean"] = (
+    working_pairs["engagement"]
+    / working_pairs["cascade_mean_engagement"].replace(0, np.nan)
+).fillna(0)
+working_pairs["engagement_rank_in_cascade"] = working_pairs.groupby("claim_number")[
+    "engagement"
+].rank(pct=True)
 
 # -----------------------------------------------------------------------------
 # 2. Local Models Inference (Sentence-BERT + Toxic-BERT + Emotion/VADER)
 # -----------------------------------------------------------------------------
-unique_texts = list(set(working_pairs["parent_text"].unique()) | set(working_pairs["child_text"].unique()))
+unique_texts = list(
+    set(working_pairs["parent_text"].unique())
+    | set(working_pairs["child_text"].unique())
+    | set(working_pairs["origin_text"].unique())
+)
 print(f"Unique texts to score: {len(unique_texts):,}")
 
 # B. Sentence-BERT for Semantic Drift
-print("--> [1/3] Generating dense sentence embeddings (all-MiniLM-L6-v2)...")
-embed_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device=device)
-embeddings = embed_model.encode(unique_texts, batch_size=128, show_progress_bar=True, normalize_embeddings=True)
-emb_map = {t: emb for t, emb in zip(unique_texts, embeddings)}
+embedding_cache = load_cache("embeddings_all-MiniLM-L6-v2.pkl")
+missing_embeddings = [text for text in unique_texts if text not in embedding_cache]
+if missing_embeddings:
+    print(
+        "--> [1/3] Generating dense sentence embeddings for "
+        f"{len(missing_embeddings):,} uncached texts..."
+    )
+    embed_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2", device=device)
+    new_embeddings = embed_model.encode(
+        missing_embeddings,
+        batch_size=128,
+        show_progress_bar=True,
+        normalize_embeddings=True,
+    )
+    embedding_cache.update(
+        {text: embedding for text, embedding in zip(missing_embeddings, new_embeddings)}
+    )
+    save_cache("embeddings_all-MiniLM-L6-v2.pkl", embedding_cache)
+else:
+    print("--> [1/3] Reusing cached Sentence-BERT embeddings.")
+emb_map = {text: embedding_cache[text] for text in unique_texts}
 
 # C. Toxic-BERT for 6 Harm Dimensions
-print("--> [2/3] Scoring toxicity categories (unitary/toxic-bert)...")
-toxic_model_name = "unitary/toxic-bert"
-tok = AutoTokenizer.from_pretrained(toxic_model_name)
-tmodel = AutoModelForSequenceClassification.from_pretrained(toxic_model_name).to(device)
-tmodel.eval()
-
 CATEGORIES = ["toxicity", "severe_toxic", "profanity", "violence", "harassment", "hate"]
-tox_map = {}
-batch_size = 64
-for i in range(0, len(unique_texts), batch_size):
-    batch = unique_texts[i : i + batch_size]
-    inputs = tok(batch, return_tensors="pt", padding=True, truncation=True, max_length=128).to(device)
-    with torch.no_grad():
-        probs = torch.sigmoid(tmodel(**inputs).logits).cpu().numpy()
-    for text, prob in zip(batch, probs):
-        tox_map[text] = {
-            "toxicity": float(prob[0]),
-            "severe_toxic": float(prob[1]),
-            "profanity": float(prob[2]),
-            "violence": float(prob[3]),
-            "harassment": float(prob[4]),
-            "hate": float(prob[5]),
-        }
+tox_map = load_cache("toxicity_unitary-toxic-bert.pkl")
+missing_toxicity = [text for text in unique_texts if text not in tox_map]
+if missing_toxicity:
+    print(
+        "--> [2/3] Scoring toxicity categories for "
+        f"{len(missing_toxicity):,} uncached texts..."
+    )
+    toxic_model_name = "unitary/toxic-bert"
+    tok = AutoTokenizer.from_pretrained(toxic_model_name)
+    tmodel = AutoModelForSequenceClassification.from_pretrained(toxic_model_name).to(device)
+    tmodel.eval()
+    batch_size = 64
+    for i in range(0, len(missing_toxicity), batch_size):
+        batch = missing_toxicity[i : i + batch_size]
+        inputs = tok(batch, return_tensors="pt", padding=True, truncation=True, max_length=128).to(device)
+        with torch.no_grad():
+            probs = torch.sigmoid(tmodel(**inputs).logits).cpu().numpy()
+        for text, prob in zip(batch, probs):
+            tox_map[text] = {
+                "toxicity": float(prob[0]),
+                "severe_toxic": float(prob[1]),
+                "profanity": float(prob[2]),
+                "violence": float(prob[3]),
+                "harassment": float(prob[4]),
+                "hate": float(prob[5]),
+            }
+    save_cache("toxicity_unitary-toxic-bert.pkl", tox_map)
+else:
+    print("--> [2/3] Reusing cached Toxic-BERT scores.")
 
 # D. VADER for Emotional Negativity & Hostility
-print("--> [3/3] Scoring emotional sentiment (VADER)...")
-sia = SentimentIntensityAnalyzer()
-vader_map = {t: sia.polarity_scores(t) for t in unique_texts}
+vader_map = load_cache("vader_scores.pkl")
+missing_vader = [text for text in unique_texts if text not in vader_map]
+if missing_vader:
+    print(
+        "--> [3/3] Scoring VADER sentiment for "
+        f"{len(missing_vader):,} uncached texts..."
+    )
+    sia = SentimentIntensityAnalyzer()
+    vader_map.update({text: sia.polarity_scores(text) for text in missing_vader})
+    save_cache("vader_scores.pkl", vader_map)
+else:
+    print("--> [3/3] Reusing cached VADER scores.")
 
 # -----------------------------------------------------------------------------
 # 3. Compute Metrics (Slide 12 Math)
@@ -145,6 +284,8 @@ child_harass = []
 child_hate = []
 child_violence = []
 child_neg_emotion = []
+origin_sem_changes = []
+origin_tox_deltas = []
 
 for _, r in working_pairs.iterrows():
     pt = r["parent_text"]
@@ -169,6 +310,16 @@ for _, r in working_pairs.iterrows():
     child_violence.append(c_tox["violence"])
     child_neg_emotion.append(vader_map[ct]["neg"])
 
+    origin_text = r["origin_text"]
+    origin_emb = emb_map[origin_text]
+    origin_sem_changes.append(
+        max(0.0, min(1.0, 1.0 - float(np.dot(origin_emb, c_emb))))
+    )
+    origin_tox = tox_map[origin_text]
+    origin_tox_deltas.append(
+        sum(abs(c_tox[c] - origin_tox[c]) for c in CATEGORIES)
+    )
+
 working_pairs["semantic_change"] = sem_changes
 working_pairs["toxicity_delta"] = tox_deltas
 working_pairs["child_toxicity"] = child_tox
@@ -176,6 +327,8 @@ working_pairs["child_harassment"] = child_harass
 working_pairs["child_hate"] = child_hate
 working_pairs["child_violence"] = child_violence
 working_pairs["child_negative_emotion"] = child_neg_emotion
+working_pairs["origin_semantic_change"] = origin_sem_changes
+working_pairs["origin_toxicity_delta"] = origin_tox_deltas
 
 # Min-Max Normalize toxicity_delta across dataset (Slide 12 Step 3)
 lo, hi = working_pairs["toxicity_delta"].min(), working_pairs["toxicity_delta"].max()
@@ -210,6 +363,7 @@ sns.lineplot(
     data=depth_stats, x="depth", y="mean_tox", hue="claim_type",
     marker="o", linewidth=2.5, markersize=8, palette=palette, ax=axes[0]
 )
+axes[0].set_xticks(sorted(working_pairs["depth"].unique()))
 axes[0].set_title("Content Toxicity Escalation by Cascade Depth", pad=12)
 axes[0].set_xlabel("Cascade Depth (Hops from Origin)")
 axes[0].set_ylabel("Mean Toxic-BERT Probability")
@@ -220,6 +374,7 @@ sns.lineplot(
     data=depth_stats, x="depth", y="mean_neg", hue="claim_type",
     marker="s", linewidth=2.5, markersize=8, palette=palette, ax=axes[1]
 )
+axes[1].set_xticks(sorted(working_pairs["depth"].unique()))
 axes[1].set_title("Emotional Negativity & Hostility by Cascade Depth", pad=12)
 axes[1].set_xlabel("Cascade Depth (Hops from Origin)")
 axes[1].set_ylabel("Mean Negative Emotion Score")
@@ -238,6 +393,7 @@ sns.lineplot(
     marker="o", linewidth=2.5, markersize=8, palette=palette, ax=ax,
     errorbar=("ci", 95)
 )
+ax.set_xticks(sorted(working_pairs["depth"].unique()))
 ax.set_title("Slide 12 Composite Cascade Intensity by Hop Distance", pad=12)
 ax.set_xlabel("Cascade Depth (Hops from Origin)")
 ax.set_ylabel("Intensity (0.5×Semantic Drift + 0.5×ΔToxicity)")
@@ -247,12 +403,12 @@ fig.tight_layout()
 fig.savefig(FIG_DIR / "2_cascade_intensity_by_depth.png")
 plt.close(fig)
 
-# PLOT 3: Harm Categories at Shallow (1-2) vs Deep (4-6)
+# PLOT 3: Harm Categories across shallow, middle, and deep hops
 fig, ax = plt.subplots(figsize=(9, 5))
 working_pairs["depth_tier"] = working_pairs["depth"].apply(
     lambda d: "Shallow (Depths 1-2)" if d in [1, 2] else ("Deep (Depths 4-6)" if d >= 4 else "Mid (Depth 3)")
 )
-tier_df = working_pairs[working_pairs["depth_tier"].isin(["Shallow (Depths 1-2)", "Deep (Depths 4-6)"])]
+tier_df = working_pairs[working_pairs["depth_tier"].isin(["Shallow (Depths 1-2)", "Mid (Depth 3)", "Deep (Depths 4-6)"])]
 harm_summary = tier_df.groupby(["depth_tier", "claim_type"]).agg(
     Toxicity=("child_toxicity", "mean"),
     Harassment=("child_harassment", "mean"),
@@ -263,9 +419,10 @@ harm_summary = tier_df.groupby(["depth_tier", "claim_type"]).agg(
 
 sns.barplot(
     data=harm_summary, x="Harm Category", y="Score", hue="depth_tier",
-    palette=["#457b9d", "#e63946"], ax=ax
+    hue_order=["Shallow (Depths 1-2)", "Mid (Depth 3)", "Deep (Depths 4-6)"],
+    palette=["#457b9d", "#f4a261", "#e63946"], ax=ax
 )
-ax.set_title("Harm Dimensions: Shallow vs. Deep Cascade Hops", pad=12)
+ax.set_title("Harm Dimensions across Cascade Hops", pad=12)
 ax.set_ylabel("Mean Intensity Score")
 ax.set_xlabel("Linguistic / Harm Dimension")
 ax.legend(title="Cascade Tier", frameon=True, facecolor="white")
@@ -285,7 +442,10 @@ sns.regplot(
 ax.set_yscale("symlog", linthresh=1)
 ax.set_title("Primary RQ: Does Cascade Intensity Predict Engagement?", pad=12)
 ax.set_xlabel("Cascade Intensity Metric (Slide 12)")
-ax.set_ylabel("Total Engagement [Likes + 3×Retweets] (Symlog scale)")
+engagement_label = "Likes + 3×Retweets"
+if comment_column is not None:
+    engagement_label += " + 2×Comments"
+ax.set_ylabel(f"Total Engagement [{engagement_label}] (Symlog scale)")
 fig.tight_layout()
 fig.savefig(FIG_DIR / "4_intensity_vs_engagement_regression.png")
 plt.close(fig)
