@@ -167,10 +167,20 @@ else:
 
 working_pairs = pairs_df[pairs_df["claim_number"].isin(sampled_claims)].copy()
 if not FULL_RUN:
+    def stratified_pair_sample(claim_pairs):
+        depth_groups = claim_pairs["depth"].nunique()
+        pairs_per_depth = max(1, MAX_PAIRS_PER_CLAIM // depth_groups)
+        sampled = (
+            claim_pairs.sort_values(["depth", "tweet_id"])
+            .groupby("depth", group_keys=False)
+            .head(pairs_per_depth)
+        )
+        return sampled.sort_values(["depth", "tweet_id"]).head(MAX_PAIRS_PER_CLAIM)
+
     working_pairs = (
-        working_pairs.sort_values(["claim_number", "depth", "tweet_id"])
-        .groupby("claim_number", group_keys=False)
-        .head(MAX_PAIRS_PER_CLAIM)
+        working_pairs.groupby("claim_number", group_keys=False)
+        .apply(stratified_pair_sample, include_groups=True)
+        .reset_index(drop=True)
     )
 working_pairs = working_pairs.reset_index(drop=True)
 print(f"Working universe for offline scoring: {len(working_pairs):,} pairs across {len(sampled_claims)} claims.")
@@ -450,4 +460,56 @@ fig.tight_layout()
 fig.savefig(FIG_DIR / "4_intensity_vs_engagement_regression.png")
 plt.close(fig)
 
-print("--> All 4 publication-quality figures successfully created in:", FIG_DIR)
+# PLOT 5: Robust engagement comparison beyond the origin
+non_origin = covid_df[covid_df["depth"] >= 1].copy()
+full_engagement_by_depth = (
+    non_origin.groupby(["depth", "claim_type"])
+    .agg(
+        mean_likes=("like_count", "mean"),
+        median_likes=("like_count", "median"),
+        mean_retweets=("retweet_count", "mean"),
+        median_retweets=("retweet_count", "median"),
+        posts=("tweet_id", "nunique"),
+    )
+    .reset_index()
+)
+depth_counts = non_origin.groupby("depth")["tweet_id"].nunique().sort_index()
+depth_ticks = depth_counts.index.tolist()
+metric_colors = {"COVID Fake": "#e63946", "COVID True": "#1d3557"}
+fig, axes = plt.subplots(1, 2, figsize=(14, 6), sharex=True)
+
+for ax, mean_column, median_column, ylabel, title in [
+    (axes[0], "mean_likes", "median_likes", "Likes per post (log scale)", "Likes"),
+    (axes[1], "mean_retweets", "median_retweets", "Retweets per post (log scale)", "Retweets"),
+]:
+    for claim_type, color in metric_colors.items():
+        subset = full_engagement_by_depth[
+            full_engagement_by_depth["claim_type"] == claim_type
+        ]
+        ax.plot(
+            subset["depth"], subset[mean_column].clip(lower=0.1),
+            color=color, linestyle="-", marker="o", linewidth=2.2,
+            label=f"{claim_type} mean",
+        )
+        ax.plot(
+            subset["depth"], subset[median_column].clip(lower=0.1),
+            color=color, linestyle="--", marker="s", linewidth=2.0,
+            label=f"{claim_type} median",
+        )
+    ax.set_yscale("log")
+    ax.set_xticks(depth_ticks)
+    ax.set_xticklabels(
+        [f"{int(depth)}\n(n={int(depth_counts[depth]):,})" for depth in depth_ticks]
+    )
+    ax.set_xlabel("Cascade depth; depth 0 excluded")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.grid(True, which="both", alpha=0.25)
+    ax.legend(frameon=True, facecolor="white", framealpha=0.9, fontsize=9)
+
+fig.suptitle("Engagement beyond the origin: means, medians, and sample sizes", y=1.02)
+fig.tight_layout()
+fig.savefig(FIG_DIR / "5_likes_vs_retweets_by_depth.png")
+plt.close(fig)
+
+print("--> All 5 publication-quality figures successfully created in:", FIG_DIR)
