@@ -8,12 +8,12 @@ Re-draws:
    with both full-scale and zoomed-in versions.
 
 Outputs saved to figures/:
-  - figures/engagement_linear_full.png
-  - figures/engagement_linear_zoomed.png
-  - figures/engagement_linear_combined.png
-  - figures/cascade_size_linear_full.png
-  - figures/cascade_size_linear_zoomed.png
-  - figures/cascade_size_linear_combined.png
+  - figures/engagement/engagement_linear_full.png
+  - figures/engagement/engagement_linear_zoomed.png
+  - figures/engagement/engagement_linear_combined.png
+  - figures/cascade_structure/cascade_size_linear_full.png
+  - figures/cascade_structure/cascade_size_linear_zoomed.png
+  - figures/cascade_structure/cascade_size_linear_combined.png
 """
 
 from pathlib import Path

@@ -12,7 +12,7 @@ Nodes are coloured by depth (0=root → 4=deepest).
 Edges flow parent→child.
 Each panel is labelled with claim number, size, and max depth.
 
-Output: figures/cascade_trees_three_types.png
+Output: figures/cascade_structure/cascade_trees_three_types.png
 """
 
 from pathlib import Path

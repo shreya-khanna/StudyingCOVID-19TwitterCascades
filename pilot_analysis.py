@@ -9,7 +9,7 @@ Reads:
   data/pilot_ids.json             - sampled pairs + metadata
   data/offline_intensity_sample.csv (fallback for any missing metadata)
 
-Produces (figures/pilot_*.png):
+Produces (figures/pilot/pilot_*.png):
   pilot_scatter.png   - TOXICITY (Perspective) vs child_toxicity (Toxic-BERT),
                         Spearman rho and n annotated
   pilot_by_depth.png  - mean child TOXICITY by depth, both tools, with n

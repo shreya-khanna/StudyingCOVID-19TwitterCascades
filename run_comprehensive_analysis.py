@@ -175,7 +175,7 @@ fig.suptitle("Engagement Beyond the Origin: Likes, Retweets, and Non-Zero Shares
 fig.tight_layout()
 fig.savefig(ENGAGEMENT_DIR / "5_likes_vs_retweets_by_depth.png")
 plt.close(fig)
-print("Saved: figures/5_likes_vs_retweets_by_depth.png")
+print("Saved: figures/engagement/5_likes_vs_retweets_by_depth.png")
 
 # -----------------------------------------------------------------------------
 # 3. Extract Stratified Parent-Child Pairs Across All Depths 1–6
@@ -421,7 +421,7 @@ ax.set_ylim(-0.1, 1.0)
 fig.tight_layout()
 fig.savefig(INTENSITY_DIR / "7_similarity_mutation_baseline.png")
 plt.close(fig)
-print("Saved: figures/7_similarity_mutation_baseline.png")
+print("Saved: figures/linguistic_intensity/7_similarity_mutation_baseline.png")
 
 # -----------------------------------------------------------------------------
 # 7. Clustered Standard Errors & Regressions
@@ -500,7 +500,7 @@ for ax in axes:
 fig.tight_layout()
 fig.savefig(INTENSITY_DIR / "1_depth_vs_toxicity_emotion.png")
 plt.close(fig)
-print("Saved: figures/1_depth_vs_toxicity_emotion.png")
+print("Saved: figures/linguistic_intensity/1_depth_vs_toxicity_emotion.png")
 
 # PLOT 2: Signed Toxicity Delta by Depth (Replaces old flat composite)
 fig, ax = plt.subplots(figsize=(9, 5.5))
@@ -519,7 +519,7 @@ ax.legend(frameon=True, facecolor="white", framealpha=0.9)
 fig.tight_layout()
 fig.savefig(INTENSITY_DIR / "2_cascade_intensity_by_depth.png")
 plt.close(fig)
-print("Saved: figures/2_cascade_intensity_by_depth.png")
+print("Saved: figures/linguistic_intensity/2_cascade_intensity_by_depth.png")
 
 # PLOT 3: Harm Dimensions Across Continuous Depths 1–6 (No arbitrary tiers, no stray line)
 fig, ax = plt.subplots(figsize=(11, 5.5))
@@ -552,7 +552,7 @@ ax.legend(title="Harm Dimension", frameon=True, facecolor="white", framealpha=0.
 fig.tight_layout()
 fig.savefig(INTENSITY_DIR / "3_harm_dimensions_breakdown.png")
 plt.close(fig)
-print("Saved: figures/3_harm_dimensions_breakdown.png")
+print("Saved: figures/linguistic_intensity/3_harm_dimensions_breakdown.png")
 
 # PLOT 4: Toxicity vs Engagement Regression within Depth
 fig, axes = plt.subplots(1, 2, figsize=(14, 5.5))
@@ -587,7 +587,7 @@ fig.suptitle("Primary RQ: Does Hostility Predict Downstream Engagement Within Ca
 fig.tight_layout()
 fig.savefig(ENGAGEMENT_DIR / "4_intensity_vs_engagement_regression.png")
 plt.close(fig)
-print("Saved: figures/4_intensity_vs_engagement_regression.png")
+print("Saved: figures/engagement/4_intensity_vs_engagement_regression.png")
 
 # -----------------------------------------------------------------------------
 # 9. Step 4 Cascade Shape Analysis (Leskovec et al. Metrics)
@@ -712,7 +712,7 @@ fig.suptitle("Leskovec Cascade Dynamics: Structural Topologies of COVID Fake vs.
 fig.tight_layout()
 fig.savefig(CASCADE_DIR / "6_cascade_shapes_leskovec.png")
 plt.close(fig)
-print("Saved: figures/6_cascade_shapes_leskovec.png")
+print("Saved: figures/cascade_structure/6_cascade_shapes_leskovec.png")
 
 print("\n" + "=" * 80)
 print("ALL 5 WORKFLOW STEPS SUCCESSFULLY COMPLETED AND FIGURES UPDATED!")

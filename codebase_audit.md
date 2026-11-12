@@ -18,7 +18,7 @@ The pipeline loads the **FibVID** `claim_propagation.csv` file, filters to the 1
 |---|--------|------|-------|--------|
 | 0 | [`data_quality_check.py`](file:///c:/Users/khann/CSAI1/ProjectsJMD/SocComp/data_quality_check.py) | One-off schema audit | `claim_propagation.csv`, `news_claim.csv`, `origin_tweet.csv`, `user_information/*.csv` | Console report only |
 | 1 | [`intensity_pilot.py`](file:///c:/Users/khann/CSAI1/ProjectsJMD/SocComp/intensity_pilot.py) | Prototype (12-claim pilot) | `claim_propagation.csv`, optional `MODER8R_API_KEY` env var | `data/pilot_intensity_sample.csv` |
-| 2 | [`plot_engagement.py`](file:///c:/Users/khann/CSAI1/ProjectsJMD/SocComp/plot_engagement.py) | Standalone engagement figure | `claim_propagation.csv` | `figures/5_likes_vs_retweets_by_depth.png` |
+| 2 | [`plot_engagement.py`](file:///c:/Users/khann/CSAI1/ProjectsJMD/SocComp/plot_engagement.py) | Standalone engagement figure | `claim_propagation.csv` | `figures/engagement/5_likes_vs_retweets_by_depth.png` |
 | 3 | [`offline_pipeline.py`](file:///c:/Users/khann/CSAI1/ProjectsJMD/SocComp/offline_pipeline.py) | Main pipeline (10-claim sample) | `claim_propagation.csv`; caches in `data/cache/` | `data/offline_intensity_results.csv`; overwrites figs 1–5 |
 | 4 | [`run_comprehensive_analysis.py`](file:///c:/Users/khann/CSAI1/ProjectsJMD/SocComp/run_comprehensive_analysis.py) | Comprehensive pipeline (all claims) | `claim_propagation.csv`; same caches | `data/offline_intensity_sample.csv`, `data/cascade_shape_metrics.csv`; overwrites **all 7 figures** |
 | 5 | `data_analysis.ipynb` | Exploratory notebook | (shares same data dir) | Not audited (binary) |
