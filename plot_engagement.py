@@ -7,7 +7,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 FIG_DIR = ROOT / "figures"
+ENGAGEMENT_DIR = FIG_DIR / "engagement"
 FIG_DIR.mkdir(exist_ok=True)
+ENGAGEMENT_DIR.mkdir(exist_ok=True)
 
 propagation = pd.read_csv(
     DATA_DIR / "claim_propagation" / "claim_propagation.csv",
@@ -69,7 +71,7 @@ fig.suptitle(
     y=1.02,
 )
 fig.tight_layout()
-output_path = FIG_DIR / "5_likes_vs_retweets_by_depth.png"
+output_path = ENGAGEMENT_DIR / "5_likes_vs_retweets_by_depth.png"
 fig.savefig(output_path, dpi=300)
 plt.close(fig)
 print(f"Saved: {output_path}")

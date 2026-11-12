@@ -18,8 +18,12 @@ from nltk.sentiment.vader import SentimentIntensityAnalyzer
 ROOT = Path(r"c:\Users\khann\CSAI1\ProjectsJMD\SocComp")
 DATA_DIR = ROOT / "data"
 FIG_DIR = ROOT / "figures"
+INTENSITY_DIR = FIG_DIR / "linguistic_intensity"
+ENGAGEMENT_DIR = FIG_DIR / "engagement"
 CACHE_DIR = DATA_DIR / "cache"
 FIG_DIR.mkdir(exist_ok=True)
+INTENSITY_DIR.mkdir(exist_ok=True)
+ENGAGEMENT_DIR.mkdir(exist_ok=True)
 CACHE_DIR.mkdir(exist_ok=True)
 
 FULL_RUN = os.getenv("OFFLINE_FULL_RUN", "0") == "1"
@@ -393,7 +397,7 @@ axes[1].set_ylim(0, max(0.2, depth_stats["mean_neg"].max() * 1.3))
 for ax in axes:
     ax.legend(frameon=True, facecolor="white", framealpha=0.9)
 fig.tight_layout()
-fig.savefig(FIG_DIR / "1_depth_vs_toxicity_emotion.png")
+fig.savefig(INTENSITY_DIR / "1_depth_vs_toxicity_emotion.png")
 plt.close(fig)
 
 # PLOT 2: Cascade Intensity by Hop Distance (Slide 12 Metric)
@@ -410,7 +414,7 @@ ax.set_ylabel("Intensity (0.5×Semantic Drift + 0.5×ΔToxicity)")
 ax.set_ylim(0, 0.6)
 ax.legend(frameon=True, facecolor="white", framealpha=0.9)
 fig.tight_layout()
-fig.savefig(FIG_DIR / "2_cascade_intensity_by_depth.png")
+fig.savefig(INTENSITY_DIR / "2_cascade_intensity_by_depth.png")
 plt.close(fig)
 
 # PLOT 3: Harm Categories across shallow, middle, and deep hops
@@ -437,7 +441,7 @@ ax.set_ylabel("Mean Intensity Score")
 ax.set_xlabel("Linguistic / Harm Dimension")
 ax.legend(title="Cascade Tier", frameon=True, facecolor="white")
 fig.tight_layout()
-fig.savefig(FIG_DIR / "3_harm_dimensions_breakdown.png")
+fig.savefig(INTENSITY_DIR / "3_harm_dimensions_breakdown.png")
 plt.close(fig)
 
 # PLOT 4: Intensity vs Engagement (Testing the Primary RQ)
@@ -457,7 +461,7 @@ if comment_column is not None:
     engagement_label += " + 2×Comments"
 ax.set_ylabel(f"Total Engagement [{engagement_label}] (Symlog scale)")
 fig.tight_layout()
-fig.savefig(FIG_DIR / "4_intensity_vs_engagement_regression.png")
+fig.savefig(ENGAGEMENT_DIR / "4_intensity_vs_engagement_regression.png")
 plt.close(fig)
 
 # PLOT 5: Robust engagement comparison beyond the origin
@@ -509,7 +513,7 @@ for ax, mean_column, median_column, ylabel, title in [
 
 fig.suptitle("Engagement beyond the origin: means, medians, and sample sizes", y=1.02)
 fig.tight_layout()
-fig.savefig(FIG_DIR / "5_likes_vs_retweets_by_depth.png")
+fig.savefig(ENGAGEMENT_DIR / "5_likes_vs_retweets_by_depth.png")
 plt.close(fig)
 
 print("--> All 5 publication-quality figures successfully created in:", FIG_DIR)

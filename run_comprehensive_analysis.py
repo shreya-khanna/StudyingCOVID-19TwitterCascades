@@ -23,9 +23,15 @@ from nltk.sentiment.vader import SentimentIntensityAnalyzer
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 FIG_DIR = ROOT / "figures"
+INTENSITY_DIR = FIG_DIR / "linguistic_intensity"
+ENGAGEMENT_DIR = FIG_DIR / "engagement"
+CASCADE_DIR = FIG_DIR / "cascade_structure"
 CACHE_DIR = DATA_DIR / "cache"
 
 FIG_DIR.mkdir(exist_ok=True)
+INTENSITY_DIR.mkdir(exist_ok=True)
+ENGAGEMENT_DIR.mkdir(exist_ok=True)
+CASCADE_DIR.mkdir(exist_ok=True)
 CACHE_DIR.mkdir(exist_ok=True)
 
 # Styling
@@ -167,7 +173,7 @@ for ax in [axes[1, 0], axes[1, 1]]:
 
 fig.suptitle("Engagement Beyond the Origin: Likes, Retweets, and Non-Zero Shares across Depths 1–6", y=0.99, fontsize=14, fontweight="bold")
 fig.tight_layout()
-fig.savefig(FIG_DIR / "5_likes_vs_retweets_by_depth.png")
+fig.savefig(ENGAGEMENT_DIR / "5_likes_vs_retweets_by_depth.png")
 plt.close(fig)
 print("Saved: figures/5_likes_vs_retweets_by_depth.png")
 
@@ -413,7 +419,7 @@ ax.set_ylabel("Sentence-BERT Cosine Similarity")
 ax.set_xlabel("Comparison Type")
 ax.set_ylim(-0.1, 1.0)
 fig.tight_layout()
-fig.savefig(FIG_DIR / "7_similarity_mutation_baseline.png")
+fig.savefig(INTENSITY_DIR / "7_similarity_mutation_baseline.png")
 plt.close(fig)
 print("Saved: figures/7_similarity_mutation_baseline.png")
 
@@ -492,7 +498,7 @@ axes[1].set_ylim(0, 0.35)
 for ax in axes:
     ax.legend(frameon=True, facecolor="white", framealpha=0.9)
 fig.tight_layout()
-fig.savefig(FIG_DIR / "1_depth_vs_toxicity_emotion.png")
+fig.savefig(INTENSITY_DIR / "1_depth_vs_toxicity_emotion.png")
 plt.close(fig)
 print("Saved: figures/1_depth_vs_toxicity_emotion.png")
 
@@ -511,7 +517,7 @@ ax.set_ylabel("Signed Toxicity Delta [Tox(Child) − Tox(Parent)]")
 ax.set_ylim(-0.1, 0.3)
 ax.legend(frameon=True, facecolor="white", framealpha=0.9)
 fig.tight_layout()
-fig.savefig(FIG_DIR / "2_cascade_intensity_by_depth.png")
+fig.savefig(INTENSITY_DIR / "2_cascade_intensity_by_depth.png")
 plt.close(fig)
 print("Saved: figures/2_cascade_intensity_by_depth.png")
 
@@ -544,7 +550,7 @@ ax.set_ylabel("Mean Linguistic / Moderation Score")
 ax.set_ylim(0, 0.3)
 ax.legend(title="Harm Dimension", frameon=True, facecolor="white", framealpha=0.9)
 fig.tight_layout()
-fig.savefig(FIG_DIR / "3_harm_dimensions_breakdown.png")
+fig.savefig(INTENSITY_DIR / "3_harm_dimensions_breakdown.png")
 plt.close(fig)
 print("Saved: figures/3_harm_dimensions_breakdown.png")
 
@@ -579,7 +585,7 @@ axes[1].legend(frameon=True, facecolor="white")
 
 fig.suptitle("Primary RQ: Does Hostility Predict Downstream Engagement Within Cascades?", y=1.01, fontsize=13, fontweight="bold")
 fig.tight_layout()
-fig.savefig(FIG_DIR / "4_intensity_vs_engagement_regression.png")
+fig.savefig(ENGAGEMENT_DIR / "4_intensity_vs_engagement_regression.png")
 plt.close(fig)
 print("Saved: figures/4_intensity_vs_engagement_regression.png")
 
@@ -704,7 +710,7 @@ axes[1, 1].set_xlabel("Claim Authenticity")
 
 fig.suptitle("Leskovec Cascade Dynamics: Structural Topologies of COVID Fake vs. True Diffusion", y=0.99, fontsize=14, fontweight="bold")
 fig.tight_layout()
-fig.savefig(FIG_DIR / "6_cascade_shapes_leskovec.png")
+fig.savefig(CASCADE_DIR / "6_cascade_shapes_leskovec.png")
 plt.close(fig)
 print("Saved: figures/6_cascade_shapes_leskovec.png")
 
