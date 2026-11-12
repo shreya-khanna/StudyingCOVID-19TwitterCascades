@@ -16,6 +16,12 @@ venv/
 !data/**/*.csv
 data/cache/
 
+# Local API/crawl bookkeeping (may contain tweet IDs or text mappings)
+data/id_to_text.jsonl
+data/perspective_errors.jsonl
+data/perspective_scores.jsonl
+data/pilot_ids.json
+
 # OS
 .DS_Store
 Thumbs.db
