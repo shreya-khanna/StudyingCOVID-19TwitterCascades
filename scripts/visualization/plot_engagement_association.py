@@ -9,7 +9,7 @@ import seaborn as sns
 import statsmodels.formula.api as smf
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "offline_intensity_sample.csv"
 FIG = ROOT / "figures"
 FIG.mkdir(exist_ok=True)

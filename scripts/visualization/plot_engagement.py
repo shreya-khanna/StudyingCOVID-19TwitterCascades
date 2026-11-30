@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 FIG_DIR = ROOT / "figures"
 ENGAGEMENT_DIR = FIG_DIR / "engagement"

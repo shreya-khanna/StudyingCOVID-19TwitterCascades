@@ -14,7 +14,7 @@ import matplotlib.patches as mpatches
 import matplotlib.ticker as ticker
 import numpy as np
 
-ROOT    = Path(__file__).resolve().parent
+ROOT    = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 FIG_DIR  = ROOT / "figures"
 ENGAGEMENT_DIR = FIG_DIR / "engagement"

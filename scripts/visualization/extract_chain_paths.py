@@ -34,7 +34,7 @@ import networkx as nx
 from sentence_transformers import SentenceTransformer
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
-ROOT     = Path(__file__).resolve().parent
+ROOT     = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 
 # -- load data ----------------------------------------------------------------─

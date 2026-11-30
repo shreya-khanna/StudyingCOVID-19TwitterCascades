@@ -24,7 +24,7 @@ import networkx as nx
 import pandas as pd
 import numpy as np
 
-ROOT     = Path(__file__).resolve().parent
+ROOT     = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 FIG_DIR  = ROOT / "figures"
 CASCADE_DIR = FIG_DIR / "cascade_structure"

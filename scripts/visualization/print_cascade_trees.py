@@ -9,7 +9,7 @@ import pandas as pd
 import networkx as nx
 from pathlib import Path
 
-ROOT     = Path(__file__).resolve().parent
+ROOT     = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 
 prop = pd.read_csv(DATA_DIR / "claim_propagation" / "claim_propagation.csv",
