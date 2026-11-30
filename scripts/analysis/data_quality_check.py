@@ -9,7 +9,7 @@ Loads all four FibVID CSV files and reports:
   - Claim-number join integrity across files
 
 Run from the project root:
-    .venv\Scripts\python data_quality_check.py
+    .venv\\Scripts\\python scripts\\analysis\\data_quality_check.py
 """
 
 import os
@@ -25,13 +25,21 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 
 EXPECTED_SIGNATURES = {
     "news_claim.csv":        {"claim_num", "group", "text", "source"},
     "origin_tweet.csv":      {"tweet_user", "tweet_id", "group", "similarity"},
-    "claim_propagation.csv": {"claim_num", "depth", "parent_id"},
+    "claim_propagation.csv": {"claim_number", "depth", "parent_id"},
     "user_information.csv":  {"user_id", "follower_count", "following_count"},
+}
+
+FILE_PATHS = {
+    "news_claim.csv": os.path.join(DATA_DIR, "news_claim", "news_claim.csv"),
+    "origin_tweet.csv": os.path.join(DATA_DIR, "claim_propagation", "origin_tweet.csv"),
+    "claim_propagation.csv": os.path.join(DATA_DIR, "claim_propagation", "claim_propagation.csv"),
+    "user_information.csv": os.path.join(DATA_DIR, "user_information", "user_information.csv"),
 }
 
 GROUP_LABELS = {0: "COVID True", 1: "COVID Fake", 2: "Non-COVID True", 3: "Non-COVID Fake"}
@@ -47,7 +55,7 @@ def header(title: str):
 
 
 def load_csv(filename: str):
-    path = os.path.join(DATA_DIR, filename)
+    path = FILE_PATHS[filename]
     if not os.path.exists(path):
         print(f"  WARNING: {filename} NOT FOUND at {path}")
         return None
@@ -86,7 +94,7 @@ print(f"  {'File':<30}  {'Status':<22}  First-line header (truncated)")
 print("  " + "-" * 100)
 
 for fname, expected in EXPECTED_SIGNATURES.items():
-    path = os.path.join(DATA_DIR, fname)
+    path = FILE_PATHS[fname]
     if not os.path.exists(path):
         print(f"  {fname:<30}  {'MISSING':<22}  -")
         continue
@@ -156,9 +164,9 @@ if cp is None:
 else:
     print(f"  Columns: {cp.columns.tolist()}")
     print_missing(cp, "claim_propagation")
-    if "claim_num" in cp.columns:
-        print(f"\n  Unique claim_num: {cp['claim_num'].nunique():,}")
-        print(f"  claim_num range : {cp['claim_num'].min()} to {cp['claim_num'].max()}")
+    if "claim_number" in cp.columns:
+        print(f"\n  Unique claim_number: {cp['claim_number'].nunique():,}")
+        print(f"  claim_number range : {cp['claim_number'].min()} to {cp['claim_number'].max()}")
     if "depth" in cp.columns:
         print(f"\n  Depth stats:\n{textwrap.indent(cp['depth'].describe().to_string(), '    ')}")
     if "group" in cp.columns:
@@ -201,9 +209,9 @@ for fname, count in summary_rows.items():
 header("7. Join Integrity -- news_claim <-> claim_propagation (via claim_num)")
 
 if nc is not None and cp is not None:
-    if "claim_num" in nc.columns and "claim_num" in cp.columns:
+    if "claim_num" in nc.columns and "claim_number" in cp.columns:
         nc_claims = set(nc["claim_num"].dropna().unique())
-        cp_claims = set(cp["claim_num"].dropna().unique())
+        cp_claims = set(cp["claim_number"].dropna().unique())
         orphan_cp = cp_claims - nc_claims
         unmatched_nc = nc_claims - cp_claims
         matched = nc_claims & cp_claims
@@ -228,7 +236,7 @@ if nc is not None and cp is not None:
     else:
         missing = []
         if "claim_num" not in nc.columns: missing.append("news_claim.csv")
-        if "claim_num" not in cp.columns: missing.append("claim_propagation.csv")
+        if "claim_number" not in cp.columns: missing.append("claim_propagation.csv")
         print(f"  SKIPPED -- claim_num column absent in: {missing}")
         print(f"  news_claim.csv columns       : {nc.columns.tolist()}")
         print(f"  claim_propagation.csv columns: {cp.columns.tolist()}")
@@ -241,9 +249,9 @@ else:
 header("8. Join Integrity -- news_claim <-> origin_tweet (via claim_num)")
 
 if nc is not None and ot is not None:
-    if "claim_num" in ot.columns and "claim_num" in nc.columns:
+    if "claim_number" in ot.columns and "claim_num" in nc.columns:
         nc_claims = set(nc["claim_num"].dropna().unique())
-        ot_claims = set(ot["claim_num"].dropna().unique())
+        ot_claims = set(ot["claim_number"].dropna().unique())
         orphan_ot = ot_claims - nc_claims
         unmatched_ot = nc_claims - ot_claims
         matched_ot = nc_claims & ot_claims
@@ -256,8 +264,8 @@ if nc is not None and ot is not None:
         print(f"  Coverage                          : {pct_ot:.1f}%")
     else:
         print(f"  origin_tweet.csv columns: {ot.columns.tolist()}")
-        if "claim_num" not in ot.columns:
-            print("  NOTE: claim_num not in origin_tweet. May join via tweet_id or group instead.")
+        if "claim_number" not in ot.columns:
+            print("  NOTE: claim_number not in origin_tweet. May join via tweet_id or group instead.")
 else:
     print("  SKIPPED -- one or both files not loaded.")
 
@@ -267,7 +275,7 @@ else:
 header("9. Join Integrity -- claim_propagation <-> user_information (via user_id)")
 
 if cp is not None and ui is not None:
-    cp_user_col = next((c for c in cp.columns if "user" in c.lower() and "id" in c.lower()), None)
+    cp_user_col = next((c for c in ("tweet_user", "user_id") if c in cp.columns), None)
     ui_user_col = next((c for c in ui.columns if "user" in c.lower() and "id" in c.lower()), None)
     print(f"  claim_propagation user column: {cp_user_col}")
     print(f"  user_information user column : {ui_user_col}")
@@ -301,7 +309,7 @@ for name, df in [("news_claim.csv", nc), ("origin_tweet.csv", ot),
         "file":                name,
         "rows":                len(df),
         "cols":                len(df.columns),
-        "has_claim_num":       "claim_num" in df.columns,
+        "has_claim_num":       ("claim_num" in df.columns or "claim_number" in df.columns),
         "total_missing_cells": int(df.isnull().sum().sum()),
         "cols_with_missing":   int((df.isnull().sum() > 0).sum()),
     })

@@ -7,11 +7,14 @@ Uses: data/offline_intensity_sample.csv (already scored, has cosine_similarity)
 import re
 import pandas as pd
 import numpy as np
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
 
 # --------------------------------------------------------------------------
 # Load the scored sample (has cosine_similarity already)
 # --------------------------------------------------------------------------
-sample = pd.read_csv(r"data\offline_intensity_sample.csv")
+sample = pd.read_csv(ROOT / "data" / "offline_intensity_sample.csv")
 print(f"Loaded offline_intensity_sample.csv: {len(sample):,} pairs")
 print(f"Columns: {sample.columns.tolist()}")
 print()

@@ -8,8 +8,11 @@ import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import stats
+from pathlib import Path
 
-sample = pd.read_csv(r"data\offline_intensity_sample.csv")
+ROOT = Path(__file__).resolve().parents[2]
+
+sample = pd.read_csv(ROOT / "data" / "offline_intensity_sample.csv")
 sample["is_fake"] = (sample["group"] == 1).astype(float)
 
 print(f"Full sample: {len(sample):,} pairs, {sample['claim_number'].nunique()} claims")

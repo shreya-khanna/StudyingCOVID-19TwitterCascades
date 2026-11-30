@@ -6,6 +6,9 @@ Uses: data/offline_intensity_sample.csv
 import numpy as np
 import pandas as pd
 from scipy import stats
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
 
 RNG = np.random.default_rng(42)
 
@@ -19,7 +22,7 @@ def bootstrap_ci(diffs, n_boot=10000, alpha=0.05):
     hi = np.percentile(medians, 100 * (1 - alpha / 2))
     return lo, hi
 
-sample = pd.read_csv(r"data\offline_intensity_sample.csv")
+sample = pd.read_csv(ROOT / "data" / "offline_intensity_sample.csv")
 
 # Identify claims reaching depth >= 4
 max_depth_per_claim = sample.groupby("claim_number")["depth"].max()

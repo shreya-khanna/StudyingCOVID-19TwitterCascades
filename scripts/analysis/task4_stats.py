@@ -1,8 +1,10 @@
 import pandas as pd
 import numpy as np
 from scipy import stats
+from pathlib import Path
 
-sample = pd.read_csv(r'data\offline_intensity_sample.csv')
+ROOT = Path(__file__).resolve().parents[2]
+sample = pd.read_csv(ROOT / 'data' / 'offline_intensity_sample.csv')
 
 # Claims and posts at each depth
 print('Claims and posts contributing at each depth:')
@@ -54,7 +56,7 @@ for col, label in [('child_toxicity','Toxicity'),('old_composite_intensity','Com
 print()
 
 # Task 4.5: Engagement stats
-cp = pd.read_csv(r'data\claim_propagation\claim_propagation.csv', low_memory=False)
+cp = pd.read_csv(ROOT / 'data' / 'claim_propagation' / 'claim_propagation.csv', low_memory=False)
 covid = cp[cp['group'].isin([0,1])].copy()
 covid['depth'] = pd.to_numeric(covid['depth'], errors='coerce').fillna(0).astype(int)
 covid['like_count'] = pd.to_numeric(covid['like_count'], errors='coerce').fillna(0)
