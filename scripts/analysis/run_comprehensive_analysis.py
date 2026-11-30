@@ -20,7 +20,7 @@ from nltk.sentiment.vader import SentimentIntensityAnalyzer
 # -----------------------------------------------------------------------------
 # 0. Setup & Config
 # -----------------------------------------------------------------------------
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 FIG_DIR = ROOT / "figures"
 INTENSITY_DIR = FIG_DIR / "linguistic_intensity"

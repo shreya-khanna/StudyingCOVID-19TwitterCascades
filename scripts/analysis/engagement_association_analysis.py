@@ -14,7 +14,7 @@ import pandas as pd
 import statsmodels.formula.api as smf
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 INPUT = ROOT / "data" / "offline_intensity_sample.csv"
 OUT = ROOT / "data" / "engagement_association_results.csv"
 
