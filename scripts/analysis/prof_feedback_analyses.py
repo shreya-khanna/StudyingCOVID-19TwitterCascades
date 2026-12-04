@@ -39,6 +39,7 @@ OUT_POSNEG_CSV = ROOT / "data" / "engagement_positive_negative_results.csv"
 FIG_STRUCT = ROOT / "figures" / "cascade_structure" / "structure_type_frequencies_and_influence.png"
 FIG_BARS = ROOT / "figures" / "engagement" / "engagement_simple_bars.png"
 FIG_PROBS = ROOT / "figures" / "engagement" / "predicted_prob_pos_vs_neg_tweets.png"
+FIG_DRIFT_BINS = ROOT / "figures" / "engagement" / "engagement_drift_bins_pos_vs_neg.png"
 
 plt.rcParams.update({
     "font.size": 10,
@@ -377,6 +378,39 @@ def run_pos_neg_engagement(sample, cp, users):
     fig.savefig(FIG_PROBS, dpi=220, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved pos-vs-neg predicted probability plot -> {FIG_PROBS}")
+
+    # Plot 4: Simple 3-bin (Low / Medium / High Drift) bar chart, no SDs or logit
+    df_c["drift_bin"] = pd.qcut(df_c["semantic_change"], q=3, labels=["Low Drift", "Medium Drift", "High Drift"])
+    bin_order = ["Low Drift", "Medium Drift", "High Drift"]
+    pos_sub = df_c[df_c["child_positive_emotion"] > df_c["child_negative_emotion"]]
+    neg_sub = df_c[df_c["child_negative_emotion"] > df_c["child_positive_emotion"]]
+
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.5), sharey=False)
+    for ax, raw_col, title_lbl in [
+        (axes[0], "like_count", "A. % of Posts Receiving Likes"),
+        (axes[1], "retweet_count", "B. % of Posts Receiving Retweets"),
+    ]:
+        p_vals = [(pos_sub[pos_sub["drift_bin"] == b][raw_col] > 0).mean() * 100 for b in bin_order]
+        n_vals = [(neg_sub[neg_sub["drift_bin"] == b][raw_col] > 0).mean() * 100 for b in bin_order]
+        x = np.arange(len(bin_order))
+        w = 0.35
+        b1 = ax.bar(x - w / 2, p_vals, width=w, color="#059669", label=f"Positive Tweets (n={len(pos_sub):,})")
+        b2 = ax.bar(x + w / 2, n_vals, width=w, color="#DC2626", label=f"Negative Tweets (n={len(neg_sub):,})")
+        for rect in list(b1) + list(b2):
+            ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 0.8, f"{rect.get_height():.1f}%", ha="center", va="bottom", fontsize=8.5)
+        ax.set_xticks(x)
+        ax.set_xticklabels(bin_order, fontsize=9.5)
+        ax.set_ylabel("Posts with Engagement (%)")
+        ax.set_ylim(0, max(p_vals + n_vals) + 10)
+        ax.set_title(title_lbl)
+        ax.legend(frameon=False, fontsize=8.5)
+        ax.grid(axis="y", alpha=0.2)
+
+    fig.suptitle("Engagement Rate by Semantic Drift Level: Positive vs. Negative Tweets", fontsize=12, fontweight="bold", y=1.02)
+    plt.tight_layout()
+    fig.savefig(FIG_DRIFT_BINS, dpi=220, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved simple 3-bin drift bar chart -> {FIG_DRIFT_BINS}")
 
 
 def main():
