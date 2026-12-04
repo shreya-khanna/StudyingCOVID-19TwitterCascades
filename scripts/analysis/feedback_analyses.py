@@ -37,9 +37,12 @@ OUT_STRUCT_CSV = ROOT / "data" / "cascade_structure_types.csv"
 OUT_POSNEG_CSV = ROOT / "data" / "engagement_positive_negative_results.csv"
 
 FIG_STRUCT = ROOT / "figures" / "cascade_structure" / "structure_type_frequencies_and_influence.png"
+FIG_STRUCT_FREQ = ROOT / "figures" / "cascade_structure" / "structure_type_frequencies.png"
+FIG_STRUCT_INFL = ROOT / "figures" / "cascade_structure" / "structure_type_origin_followers.png"
 FIG_BARS = ROOT / "figures" / "engagement" / "engagement_simple_bars.png"
 FIG_PROBS = ROOT / "figures" / "engagement" / "predicted_prob_pos_vs_neg_tweets.png"
 FIG_DRIFT_BINS = ROOT / "figures" / "engagement" / "engagement_drift_bins_pos_vs_neg.png"
+FIG_FOLLOWERS_RQ3 = ROOT / "figures" / "engagement" / "engagement_by_follower_tier.png"
 
 plt.rcParams.update({
     "font.size": 10,
@@ -144,11 +147,9 @@ def run_structure_analysis(cp, users, sample):
             u, p = stats.mannwhitneyu(sv, bv, alternative="two-sided")
             print(f"  Star vs Branching [{label:<20}]: Star med={sv.median():,.3f} vs Branch med={bv.median():,.3f} | p={p:.4f}")
 
-    # Plot 1: Structure Frequencies + Origin Followers
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
-
-    # Panel A: Frequency grouped by Fake vs True
-    ax = axes[0]
+    # Plot 1A (Standalone): Structure Frequencies
+    FIG_STRUCT_FREQ.parent.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(6.8, 4.6))
     counts = (
         merged.groupby(["structure_type", "claim_type"])
         .size()
@@ -163,38 +164,38 @@ def run_structure_analysis(cp, users, sample):
     b1 = ax.bar(x - w / 2, pct_fake.values, width=w, color="#C84B4B", label="COVID Fake (n=141)")
     b2 = ax.bar(x + w / 2, pct_true.values, width=w, color="#25344B", label="COVID True (n=43)")
     for rect, cnt in zip(b1, counts.get("COVID Fake", pd.Series(0, index=order)).values):
-        ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.0f}%\n(n={cnt})", ha="center", va="bottom", fontsize=8)
+        ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.0f}%\n(n={cnt})", ha="center", va="bottom", fontsize=8.5)
     for rect, cnt in zip(b2, counts.get("COVID True", pd.Series(0, index=order)).values):
-        ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.0f}%\n(n={cnt})", ha="center", va="bottom", fontsize=8)
+        ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.0f}%\n(n={cnt})", ha="center", va="bottom", fontsize=8.5)
     ax.set_xticks(x)
-    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Chain-Like\n(Narrow)", "Branching\n(Multi-Hop)"], fontsize=9)
+    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Chain-Like\n(Narrow)", "Branching\n(Multi-Hop)"], fontsize=9.5)
     ax.set_ylabel("Share of Claims (%)")
     ax.set_ylim(0, max(pct_fake.max(), pct_true.max()) + 14)
-    ax.set_title("A. Frequency of Cascade Structure Types (N=184)")
+    ax.set_title("Frequency of Cascade Structure Types (N=184 COVID Claims)")
     ax.legend(frameon=False)
-
-    # Panel B: Origin Author Followers (log10) by Structure Type
-    ax2 = axes[1]
-    non_empty = [st for st in order if len(merged[merged["structure_type"] == st]["follower_count"].dropna()) > 0]
-    short_labels = {"Isolated (Depth 0)": "Isolated", "Star-Like (Broadcast)": "Star-Like", "Chain-Like (Narrow)": "Chain-Like", "Branching (Multi-Hop)": "Branching"}
-    box_data = [np.log10(merged[merged["structure_type"] == st]["follower_count"].dropna().clip(lower=1)) for st in non_empty]
-    bp = ax2.boxplot(box_data, patch_artist=True, tick_labels=[short_labels[st] for st in non_empty])
-    colors = ["#9CA3AF", "#3B82F6", "#10B981", "#F59E0B"][:len(non_empty)]
-    for patch, c in zip(bp["boxes"], colors):
-        patch.set_facecolor(c)
-        patch.set_alpha(0.75)
-    for med in bp["medians"]:
-        med.set_color("#111827")
-        med.set_linewidth(1.8)
-    ax2.set_ylabel("Origin Author Followers (log10)")
-    ax2.set_title("B. Origin User Influence by Cascade Structure")
-    ax2.grid(axis="y", alpha=0.25)
-
+    ax.grid(axis="y", alpha=0.2)
     plt.tight_layout()
-    FIG_STRUCT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIG_STRUCT, dpi=220, bbox_inches="tight")
+    fig.savefig(FIG_STRUCT_FREQ, dpi=220, bbox_inches="tight")
     plt.close(fig)
-    print(f"Saved figure -> {FIG_STRUCT}")
+    print(f"Saved figure -> {FIG_STRUCT_FREQ}")
+
+    # Plot 1B (Standalone): Simple Linear Bar Chart of Median Origin Followers (no log scale)
+    non_empty = [st for st in order if len(merged[merged["structure_type"] == st]["follower_count"].dropna()) > 0]
+    short_labels = {"Isolated (Depth 0)": "Isolated\n(Depth 0)", "Star-Like (Broadcast)": "Star-Like\n(Broadcast)", "Branching (Multi-Hop)": "Branching\n(Multi-Hop)"}
+    med_k = [merged[merged["structure_type"] == st]["follower_count"].median() / 1000.0 for st in non_empty]
+    fig, ax = plt.subplots(figsize=(6.2, 4.5))
+    bar_colors = ["#94A3B8", "#3B82F6", "#10B981"][:len(non_empty)]
+    bars = ax.bar([short_labels[st] for st in non_empty], med_k, width=0.52, color=bar_colors)
+    for rect, val in zip(bars, med_k):
+        ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 15, f"{val:,.0f}K", ha="center", va="bottom", fontsize=10, fontweight="bold")
+    ax.set_ylabel("Median Origin Author Followers (Thousands)")
+    ax.set_ylim(0, max(med_k) * 1.18)
+    ax.set_title("Origin Author Influence by Cascade Structure\n(Branching vs. Star-Like: p = 0.042)")
+    ax.grid(axis="y", alpha=0.2)
+    plt.tight_layout()
+    fig.savefig(FIG_STRUCT_INFL, dpi=220, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved figure -> {FIG_STRUCT_INFL}")
 
 
 def run_pos_neg_engagement(sample, cp, users):
@@ -411,6 +412,44 @@ def run_pos_neg_engagement(sample, cp, users):
     fig.savefig(FIG_DRIFT_BINS, dpi=220, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved simple 3-bin drift bar chart -> {FIG_DRIFT_BINS}")
+
+    # Plot 5: RQ3 Engagement by Author Follower Tier & Semantic Drift (no log scale)
+    df_c["follower_tier"] = pd.cut(
+        df_c["follower_count"],
+        bins=[-1, 1000, 10000, float("inf")],
+        labels=["Small (<1K)", "Medium (1K-10K)", "Large (>10K)"],
+    )
+    tier_order = ["Small (<1K)", "Medium (1K-10K)", "Large (>10K)"]
+    med_drift = df_c["semantic_change"].median()
+    low_d = df_c[df_c["semantic_change"] <= med_drift]
+    high_d = df_c[df_c["semantic_change"] > med_drift]
+
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.5))
+    for ax, raw_col, title_lbl in [
+        (axes[0], "like_count", "A. % of Posts Receiving Likes"),
+        (axes[1], "retweet_count", "B. % of Posts Receiving Retweets"),
+    ]:
+        l_vals = [(low_d[low_d["follower_tier"] == t][raw_col] > 0).mean() * 100 for t in tier_order]
+        h_vals = [(high_d[high_d["follower_tier"] == t][raw_col] > 0).mean() * 100 for t in tier_order]
+        x = np.arange(len(tier_order))
+        w = 0.35
+        b1 = ax.bar(x - w / 2, l_vals, width=w, color="#1D4ED8", label="Low Semantic Drift")
+        b2 = ax.bar(x + w / 2, h_vals, width=w, color="#94A3B8", label="High Semantic Drift")
+        for rect in list(b1) + list(b2):
+            ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.1f}%", ha="center", va="bottom", fontsize=8.5)
+        ax.set_xticks(x)
+        ax.set_xticklabels(tier_order, fontsize=9.5)
+        ax.set_ylabel("Posts with Engagement (%)")
+        ax.set_ylim(0, max(l_vals + h_vals) + 12)
+        ax.set_title(title_lbl)
+        ax.legend(frameon=False, fontsize=8.5)
+        ax.grid(axis="y", alpha=0.2)
+
+    fig.suptitle("Engagement by Author Follower Count & Semantic Drift (N=5,956)", fontsize=12, fontweight="bold", y=1.02)
+    plt.tight_layout()
+    fig.savefig(FIG_FOLLOWERS_RQ3, dpi=220, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved RQ3 follower-tier chart -> {FIG_FOLLOWERS_RQ3}")
 
 
 def main():
