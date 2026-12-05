@@ -39,6 +39,7 @@ OUT_POSNEG_CSV = ROOT / "data" / "engagement_positive_negative_results.csv"
 FIG_STRUCT = ROOT / "figures" / "cascade_structure" / "structure_type_frequencies_and_influence.png"
 FIG_STRUCT_FREQ = ROOT / "figures" / "cascade_structure" / "structure_type_frequencies.png"
 FIG_STRUCT_INFL = ROOT / "figures" / "cascade_structure" / "structure_type_origin_followers.png"
+FIG_STRUCT_TOX = ROOT / "figures" / "cascade_structure" / "structure_type_toxicity.png"
 FIG_BARS = ROOT / "figures" / "engagement" / "engagement_simple_bars.png"
 FIG_PROBS = ROOT / "figures" / "engagement" / "predicted_prob_pos_vs_neg_tweets.png"
 FIG_DRIFT_BINS = ROOT / "figures" / "engagement" / "engagement_drift_bins_pos_vs_neg.png"
@@ -61,13 +62,11 @@ def zscore(s):
 
 
 def classify_structure(row):
-    """Mutually exclusive cascade topology classification."""
+    """Mutually exclusive cascade topology classification (3 observed classes)."""
     if row["max_depth"] == 0 or row["size"] <= 1:
         return "Isolated (Depth 0)"
     if row["max_depth"] == 1 or row["star_ratio"] >= 0.85:
         return "Star-Like (Broadcast)"
-    if row["max_breadth"] <= 15:
-        return "Chain-Like (Narrow)"
     return "Branching (Multi-Hop)"
 
 
@@ -115,7 +114,7 @@ def run_structure_analysis(cp, users, sample):
     merged = merged.merge(claim_ling, on="claim_number", how="left")
     merged.to_csv(OUT_STRUCT_CSV, index=False)
 
-    order = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Chain-Like (Narrow)", "Branching (Multi-Hop)"]
+    order = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Branching (Multi-Hop)"]
     print("\nStructure Type Frequencies (all 184 COVID claims):")
     for st in order:
         sub = merged[merged["structure_type"] == st]
@@ -131,7 +130,7 @@ def run_structure_analysis(cp, users, sample):
             f"med_origin_likes={med_olikes:>7,.0f} | med_origin_RTs={med_ort:>6,.0f}"
         )
 
-    # Statistical comparison: Star-Like vs Branching on origin followers & origin engagement
+    # Statistical comparison: Star-Like vs Branching on origin followers, engagement & tweet features
     star = merged[merged["structure_type"] == "Star-Like (Broadcast)"]
     branch = merged[merged["structure_type"] == "Branching (Multi-Hop)"]
     for col, label in [
@@ -140,6 +139,7 @@ def run_structure_analysis(cp, users, sample):
         ("origin_retweets", "Origin Retweets"),
         ("mean_sem_change", "Mean Semantic Drift"),
         ("mean_toxicity", "Mean Toxicity"),
+        ("mean_neg_emotion", "Mean Neg Sentiment"),
     ]:
         sv = star[col].dropna()
         bv = branch[col].dropna()
@@ -147,9 +147,16 @@ def run_structure_analysis(cp, users, sample):
             u, p = stats.mannwhitneyu(sv, bv, alternative="two-sided")
             print(f"  Star vs Branching [{label:<20}]: Star med={sv.median():,.3f} vs Branch med={bv.median():,.3f} | p={p:.4f}")
 
-    # Plot 1A (Standalone): Structure Frequencies
+    # Spearman correlations of Origin Followers with cascade shape metrics
+    print("\nSpearman correlations with Origin Author Followers (all 184 claims):")
+    for mcol in ["size", "max_depth", "max_breadth", "structural_virality"]:
+        sub_c = merged[["follower_count", mcol]].dropna()
+        rho, p_c = stats.spearmanr(sub_c["follower_count"], sub_c[mcol])
+        print(f"  Origin Followers vs {mcol:<20}: rho={rho:+.4f}, p={p_c:.4f} (n={len(sub_c)})")
+
+    # Plot 1A (Standalone): Structure Frequencies (3 observed classes)
     FIG_STRUCT_FREQ.parent.mkdir(parents=True, exist_ok=True)
-    fig, ax = plt.subplots(figsize=(6.8, 4.6))
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
     counts = (
         merged.groupby(["structure_type", "claim_type"])
         .size()
@@ -160,7 +167,7 @@ def run_structure_analysis(cp, users, sample):
     pct_true = counts.get("COVID True", pd.Series(0, index=order)) / (merged["claim_type"] == "COVID True").sum() * 100
 
     x = np.arange(len(order))
-    w = 0.36
+    w = 0.35
     b1 = ax.bar(x - w / 2, pct_fake.values, width=w, color="#C84B4B", label="COVID Fake (n=141)")
     b2 = ax.bar(x + w / 2, pct_true.values, width=w, color="#25344B", label="COVID True (n=43)")
     for rect, cnt in zip(b1, counts.get("COVID Fake", pd.Series(0, index=order)).values):
@@ -168,7 +175,7 @@ def run_structure_analysis(cp, users, sample):
     for rect, cnt in zip(b2, counts.get("COVID True", pd.Series(0, index=order)).values):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.0f}%\n(n={cnt})", ha="center", va="bottom", fontsize=8.5)
     ax.set_xticks(x)
-    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Chain-Like\n(Narrow)", "Branching\n(Multi-Hop)"], fontsize=9.5)
+    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Branching\n(Multi-Hop)"], fontsize=9.5)
     ax.set_ylabel("Share of Claims (%)")
     ax.set_ylim(0, max(pct_fake.max(), pct_true.max()) + 14)
     ax.set_title("Frequency of Cascade Structure Types (N=184 COVID Claims)")
@@ -183,9 +190,9 @@ def run_structure_analysis(cp, users, sample):
     non_empty = [st for st in order if len(merged[merged["structure_type"] == st]["follower_count"].dropna()) > 0]
     short_labels = {"Isolated (Depth 0)": "Isolated\n(Depth 0)", "Star-Like (Broadcast)": "Star-Like\n(Broadcast)", "Branching (Multi-Hop)": "Branching\n(Multi-Hop)"}
     med_k = [merged[merged["structure_type"] == st]["follower_count"].median() / 1000.0 for st in non_empty]
-    fig, ax = plt.subplots(figsize=(6.2, 4.5))
+    fig, ax = plt.subplots(figsize=(6.0, 4.5))
     bar_colors = ["#94A3B8", "#3B82F6", "#10B981"][:len(non_empty)]
-    bars = ax.bar([short_labels[st] for st in non_empty], med_k, width=0.52, color=bar_colors)
+    bars = ax.bar([short_labels[st] for st in non_empty], med_k, width=0.50, color=bar_colors)
     for rect, val in zip(bars, med_k):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 15, f"{val:,.0f}K", ha="center", va="bottom", fontsize=10, fontweight="bold")
     ax.set_ylabel("Median Origin Author Followers (Thousands)")
@@ -196,6 +203,22 @@ def run_structure_analysis(cp, users, sample):
     fig.savefig(FIG_STRUCT_INFL, dpi=220, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved figure -> {FIG_STRUCT_INFL}")
+
+    # Plot 1C (Standalone): Mean Tweet Toxicity in Star-Like vs Branching Cascades
+    tox_cats = ["Star-Like (Broadcast)", "Branching (Multi-Hop)"]
+    med_tox = [merged[merged["structure_type"] == st]["mean_toxicity"].median() for st in tox_cats]
+    fig, ax = plt.subplots(figsize=(5.4, 4.3))
+    bars = ax.bar(["Star-Like\n(Broadcast)", "Branching\n(Multi-Hop)"], med_tox, width=0.45, color=["#3B82F6", "#10B981"])
+    for rect, val in zip(bars, med_tox):
+        ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 0.004, f"{val:.3f}", ha="center", va="bottom", fontsize=10, fontweight="bold")
+    ax.set_ylabel("Median Claim-Level Toxicity (Toxic-BERT)")
+    ax.set_ylim(0, max(med_tox) * 1.22)
+    ax.set_title("Reply Toxicity by Cascade Structure\n(Branching vs. Star-Like: p = 0.017)")
+    ax.grid(axis="y", alpha=0.2)
+    plt.tight_layout()
+    fig.savefig(FIG_STRUCT_TOX, dpi=220, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved figure -> {FIG_STRUCT_TOX}")
 
 
 def run_pos_neg_engagement(sample, cp, users):
