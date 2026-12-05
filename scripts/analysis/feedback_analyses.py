@@ -32,6 +32,8 @@ CASCADE_PATH = ROOT / "data" / "cascade_shape_metrics.csv"
 CP_PATH = ROOT / "data" / "claim_propagation" / "claim_propagation.csv"
 USER_PATH = ROOT / "data" / "user_information" / "user_information.csv"
 VAD_CACHE = ROOT / "data" / "cache" / "vader_scores.pkl"
+EMB_CACHE = ROOT / "data" / "cache" / "embeddings_MiniLM.pkl"
+TOX_CACHE = ROOT / "data" / "cache" / "toxicity_toxicbert.pkl"
 
 OUT_STRUCT_CSV = ROOT / "data" / "cascade_structure_types.csv"
 OUT_POSNEG_CSV = ROOT / "data" / "engagement_positive_negative_results.csv"
@@ -44,6 +46,7 @@ FIG_BARS = ROOT / "figures" / "engagement" / "engagement_simple_bars.png"
 FIG_PROBS = ROOT / "figures" / "engagement" / "predicted_prob_pos_vs_neg_tweets.png"
 FIG_DRIFT_BINS = ROOT / "figures" / "engagement" / "engagement_drift_bins_pos_vs_neg.png"
 FIG_FOLLOWERS_RQ3 = ROOT / "figures" / "engagement" / "engagement_by_follower_tier.png"
+FIG_ORIGIN_DRIFT = ROOT / "figures" / "linguistic_intensity" / "origin_semantic_drift_by_depth.png"
 
 plt.rcParams.update({
     "font.size": 10,
@@ -89,11 +92,12 @@ def run_structure_analysis(cp, users, sample):
     origins = (
         cp_covid[cp_covid["depth"] == 0]
         .sort_values(["claim_number", "create_dt"])
-        .drop_duplicates("claim_number")[["claim_number", "tweet_user", "like_count", "retweet_count"]]
+        .drop_duplicates("claim_number")[["claim_number", "tweet_user", "like_count", "retweet_count", "post_text"]]
         .rename(columns={
             "tweet_user": "origin_user",
             "like_count": "origin_likes",
             "retweet_count": "origin_retweets",
+            "post_text": "origin_text",
         })
     )
     users_clean = users.drop_duplicates("user_id")[["user_id", "follower_count", "following_count"]].copy()
@@ -206,21 +210,53 @@ def run_structure_analysis(cp, users, sample):
     plt.close(fig)
     print(f"Saved figure -> {FIG_STRUCT_INFL}")
 
-    # Plot 1C (Standalone): Mean Tweet Toxicity in Star-Like vs Branching Cascades
-    tox_cats = ["Star-Like (Broadcast)", "Branching (Multi-Hop)"]
-    med_tox = [merged[merged["structure_type"] == st]["mean_toxicity"].median() for st in tox_cats]
-    fig, ax = plt.subplots(figsize=(5.4, 4.3))
-    bars = ax.bar(["Star-Like\n(Broadcast)", "Branching\n(Multi-Hop)"], med_tox, width=0.45, color=["#3B82F6", "#10B981"])
+    # Plot 1C (Standalone): Toxicity across Isolated (origin), Star-Like & Branching (replies)
+    with open(TOX_CACHE, "rb") as f:
+        tox_cache = pickle.load(f)
+    iso_texts = [str(t) for t in merged.loc[merged["structure_type"] == "Isolated (Depth 0)", "origin_text"].fillna("") if str(t) and str(t) not in tox_cache]
+    if iso_texts:
+        import torch
+        from transformers import AutoTokenizer, AutoModelForSequenceClassification
+        tok = AutoTokenizer.from_pretrained("unitary/toxic-bert")
+        mdl = AutoModelForSequenceClassification.from_pretrained("unitary/toxic-bert")
+        mdl.eval()
+        labels = [mdl.config.id2label[i] for i in range(mdl.config.num_labels)]
+        for i in range(0, len(iso_texts), 32):
+            batch = iso_texts[i:i+32]
+            enc = tok(batch, padding=True, truncation=True, max_length=256, return_tensors="pt")
+            with torch.no_grad():
+                probs = torch.sigmoid(mdl(**enc).logits).numpy()
+            for t, p in zip(batch, probs):
+                tox_cache[t] = dict(zip(labels, p.tolist()))
+    merged["origin_toxicity"] = [
+        float(tox_cache.get(str(t), {}).get("toxicity", tox_cache.get(str(t), {}).get("toxic", np.nan)))
+        for t in merged["origin_text"].fillna("")
+    ]
+    merged["plot_toxicity"] = np.where(
+        merged["structure_type"] == "Isolated (Depth 0)",
+        merged["origin_toxicity"],
+        merged["mean_toxicity"],
+    )
+
+    tox_cats = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Branching (Multi-Hop)"]
+    med_tox = [merged[merged["structure_type"] == st]["plot_toxicity"].median() for st in tox_cats]
+    fig, ax = plt.subplots(figsize=(6.0, 4.4))
+    bars = ax.bar(
+        ["Isolated\n(Origin Only)", "Star-Like\n(Replies)", "Branching\n(Replies)"],
+        med_tox,
+        width=0.48,
+        color=["#94A3B8", "#3B82F6", "#10B981"],
+    )
     for rect, val in zip(bars, med_tox):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 0.004, f"{val:.3f}", ha="center", va="bottom", fontsize=10, fontweight="bold")
     ax.set_ylabel("Median Claim-Level Toxicity (Toxic-BERT)")
     ax.set_ylim(0, max(med_tox) * 1.22)
-    ax.set_title("Reply Toxicity by Cascade Structure\n(Branching vs. Star-Like: p = 0.017)")
+    ax.set_title("Toxicity by Cascade Structure (Excl. Chain-Like n=1)\n(Branching vs. Star-Like: p = 0.017)")
     ax.grid(axis="y", alpha=0.2)
     plt.tight_layout()
     fig.savefig(FIG_STRUCT_TOX, dpi=220, bbox_inches="tight")
     plt.close(fig)
-    print(f"Saved figure -> {FIG_STRUCT_TOX}")
+    print(f"Saved figure -> {FIG_STRUCT_TOX} (Isolated med={med_tox[0]:.3f}, Star med={med_tox[1]:.3f}, Branch med={med_tox[2]:.3f})")
 
 
 def run_pos_neg_engagement(sample, cp, users):
@@ -477,12 +513,88 @@ def run_pos_neg_engagement(sample, cp, users):
     print(f"Saved RQ3 follower-tier chart -> {FIG_FOLLOWERS_RQ3}")
 
 
+def run_rq1_drift_plot(sample, cp):
+    """Plot origin-to-child and parent-to-child semantic drift across depths 1-6."""
+    with open(EMB_CACHE, "rb") as f:
+        emb_cache = pickle.load(f)
+
+    cp_covid = cp[cp["group"].isin([0, 1])].copy()
+    cp_covid["depth"] = pd.to_numeric(cp_covid["depth"], errors="coerce").fillna(0).astype(int)
+    cp_covid["create_dt"] = pd.to_datetime(cp_covid["create_date"], errors="coerce", utc=True)
+
+    origins = (
+        cp_covid[cp_covid["depth"] == 0]
+        .sort_values(["claim_number", "create_dt"])
+        .drop_duplicates("claim_number")[["claim_number", "post_text"]]
+        .rename(columns={"post_text": "origin_text"})
+    )
+    df = sample.merge(origins, on="claim_number", how="left")
+    df["origin_text"] = df["origin_text"].fillna("").astype(str)
+    df["child_text"] = df["child_text"].fillna("").astype(str)
+
+    missing = [t for t in set(df["origin_text"]).union(set(df["child_text"])) if t and t not in emb_cache]
+    if missing:
+        from sentence_transformers import SentenceTransformer
+        mdl = SentenceTransformer("all-MiniLM-L6-v2")
+        vecs = mdl.encode(missing, batch_size=64, show_progress_bar=False, normalize_embeddings=True)
+        for t, v in zip(missing, vecs):
+            emb_cache[t] = v
+
+    orig_drift = []
+    for o_txt, c_txt in zip(df["origin_text"], df["child_text"]):
+        oe, ce = emb_cache.get(o_txt), emb_cache.get(c_txt)
+        if oe is not None and ce is not None:
+            oe_n = oe / (np.linalg.norm(oe) + 1e-12)
+            ce_n = ce / (np.linalg.norm(ce) + 1e-12)
+            orig_drift.append(float(1.0 - np.dot(oe_n, ce_n)))
+        else:
+            orig_drift.append(np.nan)
+    df["origin_semantic_drift"] = orig_drift
+
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.5), sharey=True)
+    for ax, col, title_lbl in [
+        (axes[0], "origin_semantic_drift", "A. Semantic Drift from Origin Tweet (Depth 0)"),
+        (axes[1], "semantic_change", "B. Semantic Drift from Immediate Parent"),
+    ]:
+        for ctype, color, marker in [("COVID Fake", "#DC2626", "o"), ("COVID True", "#25344B", "s")]:
+            sub = df[df["claim_type"] == ctype]
+            # Claim-level mean at each depth so CIs reflect claim-level variation
+            c_means = sub.groupby(["depth", "claim_number"])[col].mean().reset_index()
+            stats_d = (
+                c_means.groupby("depth")[col]
+                .agg(mean="mean", sem=lambda s: s.std(ddof=1) / np.sqrt(len(s)) if len(s) > 1 else 0.0, n="count")
+                .reset_index()
+            )
+            ax.plot(stats_d["depth"], stats_d["mean"], color=color, marker=marker, linewidth=2.0, label=ctype)
+            ax.fill_between(
+                stats_d["depth"],
+                stats_d["mean"] - 1.96 * stats_d["sem"],
+                stats_d["mean"] + 1.96 * stats_d["sem"],
+                color=color,
+                alpha=0.16,
+            )
+        ax.set_xticks([1, 2, 3, 4, 5, 6])
+        ax.set_xlabel("Cascade Depth (Hops from Origin)")
+        ax.set_title(title_lbl)
+        ax.grid(alpha=0.25)
+        ax.legend(frameon=False, loc="lower right")
+    axes[0].set_ylabel("Semantic Drift (1 - Cosine Similarity)")
+    axes[0].set_ylim(0.55, 0.96)
+    fig.suptitle("Linguistic Semantic Drift Across Cascade Depths 1-6 (95% Claim-Level CIs; Depth 6 = 3 Claims)", fontsize=11.5, fontweight="bold", y=1.02)
+    plt.tight_layout()
+    FIG_ORIGIN_DRIFT.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(FIG_ORIGIN_DRIFT, dpi=220, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved RQ1 semantic drift plot -> {FIG_ORIGIN_DRIFT}")
+
+
 def main():
     sample = pd.read_csv(SAMPLE_PATH)
     cp = pd.read_csv(CP_PATH, low_memory=False)
     users = pd.read_csv(USER_PATH, low_memory=False)
     run_structure_analysis(cp, users, sample)
     run_pos_neg_engagement(sample, cp, users)
+    run_rq1_drift_plot(sample, cp)
 
 
 if __name__ == "__main__":
