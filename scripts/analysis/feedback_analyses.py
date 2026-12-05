@@ -62,11 +62,13 @@ def zscore(s):
 
 
 def classify_structure(row):
-    """Mutually exclusive cascade topology classification (3 observed classes)."""
+    """Mutually exclusive cascade topology classification (4 classes)."""
     if row["max_depth"] == 0 or row["size"] <= 1:
         return "Isolated (Depth 0)"
     if row["max_depth"] == 1 or row["star_ratio"] >= 0.85:
         return "Star-Like (Broadcast)"
+    if row["max_breadth"] <= 25:
+        return "Chain-Like (Narrow)"
     return "Branching (Multi-Hop)"
 
 
@@ -114,7 +116,7 @@ def run_structure_analysis(cp, users, sample):
     merged = merged.merge(claim_ling, on="claim_number", how="left")
     merged.to_csv(OUT_STRUCT_CSV, index=False)
 
-    order = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Branching (Multi-Hop)"]
+    order = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Chain-Like (Narrow)", "Branching (Multi-Hop)"]
     print("\nStructure Type Frequencies (all 184 COVID claims):")
     for st in order:
         sub = merged[merged["structure_type"] == st]
@@ -175,7 +177,7 @@ def run_structure_analysis(cp, users, sample):
     for rect, cnt in zip(b2, counts.get("COVID True", pd.Series(0, index=order)).values):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.0f}%\n(n={cnt})", ha="center", va="bottom", fontsize=8.5)
     ax.set_xticks(x)
-    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Branching\n(Multi-Hop)"], fontsize=9.5)
+    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Chain-Like\n(Narrow)", "Branching\n(Multi-Hop)"], fontsize=9.5)
     ax.set_ylabel("Share of Claims (%)")
     ax.set_ylim(0, max(pct_fake.max(), pct_true.max()) + 14)
     ax.set_title("Frequency of Cascade Structure Types (N=184 COVID Claims)")
@@ -188,10 +190,10 @@ def run_structure_analysis(cp, users, sample):
 
     # Plot 1B (Standalone): Simple Linear Bar Chart of Median Origin Followers (no log scale)
     non_empty = [st for st in order if len(merged[merged["structure_type"] == st]["follower_count"].dropna()) > 0]
-    short_labels = {"Isolated (Depth 0)": "Isolated\n(Depth 0)", "Star-Like (Broadcast)": "Star-Like\n(Broadcast)", "Branching (Multi-Hop)": "Branching\n(Multi-Hop)"}
+    short_labels = {"Isolated (Depth 0)": "Isolated\n(Depth 0)", "Star-Like (Broadcast)": "Star-Like\n(Broadcast)", "Chain-Like (Narrow)": "Chain-Like\n(n=1)", "Branching (Multi-Hop)": "Branching\n(Multi-Hop)"}
     med_k = [merged[merged["structure_type"] == st]["follower_count"].median() / 1000.0 for st in non_empty]
-    fig, ax = plt.subplots(figsize=(6.0, 4.5))
-    bar_colors = ["#94A3B8", "#3B82F6", "#10B981"][:len(non_empty)]
+    fig, ax = plt.subplots(figsize=(6.4, 4.5))
+    bar_colors = ["#94A3B8", "#3B82F6", "#F59E0B", "#10B981"][:len(non_empty)]
     bars = ax.bar([short_labels[st] for st in non_empty], med_k, width=0.50, color=bar_colors)
     for rect, val in zip(bars, med_k):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 15, f"{val:,.0f}K", ha="center", va="bottom", fontsize=10, fontweight="bold")
