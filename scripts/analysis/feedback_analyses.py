@@ -71,7 +71,7 @@ def classify_structure(row):
     if row["max_depth"] == 1 or row["star_ratio"] >= 0.85:
         return "Star-Like (Broadcast)"
     if row["max_breadth"] <= 25:
-        return "Chain-Like (Narrow)"
+        return "Narrow Multi-Hop"
     return "Branching (Multi-Hop)"
 
 
@@ -120,7 +120,7 @@ def run_structure_analysis(cp, users, sample):
     merged = merged.merge(claim_ling, on="claim_number", how="left")
     merged.to_csv(OUT_STRUCT_CSV, index=False)
 
-    order = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Chain-Like (Narrow)", "Branching (Multi-Hop)"]
+    order = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Narrow Multi-Hop", "Branching (Multi-Hop)"]
     print("\nStructure Type Frequencies (all 184 COVID claims):")
     for st in order:
         sub = merged[merged["structure_type"] == st]
@@ -181,7 +181,7 @@ def run_structure_analysis(cp, users, sample):
     for rect, cnt in zip(b2, counts.get("COVID True", pd.Series(0, index=order)).values):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.0f}%\n(n={cnt})", ha="center", va="bottom", fontsize=8.5)
     ax.set_xticks(x)
-    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Chain-Like\n(Narrow)", "Branching\n(Multi-Hop)"], fontsize=9.5)
+    ax.set_xticklabels(["Isolated\n(Depth 0)", "Star-Like\n(Broadcast)", "Narrow\nMulti-Hop", "Branching\n(Multi-Hop)"], fontsize=9.5)
     ax.set_ylabel("Share of Claims (%)")
     ax.set_ylim(0, max(pct_fake.max(), pct_true.max()) + 14)
     ax.set_title("Frequency of Cascade Structure Types (N=184 COVID Claims)")
@@ -192,18 +192,18 @@ def run_structure_analysis(cp, users, sample):
     plt.close(fig)
     print(f"Saved figure -> {FIG_STRUCT_FREQ}")
 
-    # Plot 1B (Standalone): Simple Linear Bar Chart of Median Origin Followers (no log scale)
-    non_empty = [st for st in order if len(merged[merged["structure_type"] == st]["follower_count"].dropna()) > 0]
-    short_labels = {"Isolated (Depth 0)": "Isolated\n(Depth 0)", "Star-Like (Broadcast)": "Star-Like\n(Broadcast)", "Chain-Like (Narrow)": "Chain-Like\n(n=1)", "Branching (Multi-Hop)": "Branching\n(Multi-Hop)"}
+    # Plot 1B (Standalone): Simple Linear Bar Chart of Median Origin Followers (excl. n=1)
+    non_empty = ["Isolated (Depth 0)", "Star-Like (Broadcast)", "Branching (Multi-Hop)"]
+    short_labels = {"Isolated (Depth 0)": "Isolated\n(Depth 0)", "Star-Like (Broadcast)": "Star-Like\n(Broadcast)", "Branching (Multi-Hop)": "Branching\n(Multi-Hop)"}
     med_k = [merged[merged["structure_type"] == st]["follower_count"].median() / 1000.0 for st in non_empty]
-    fig, ax = plt.subplots(figsize=(6.4, 4.5))
-    bar_colors = ["#94A3B8", "#3B82F6", "#F59E0B", "#10B981"][:len(non_empty)]
+    fig, ax = plt.subplots(figsize=(6.0, 4.5))
+    bar_colors = ["#94A3B8", "#3B82F6", "#10B981"]
     bars = ax.bar([short_labels[st] for st in non_empty], med_k, width=0.50, color=bar_colors)
     for rect, val in zip(bars, med_k):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 15, f"{val:,.0f}K", ha="center", va="bottom", fontsize=10, fontweight="bold")
     ax.set_ylabel("Median Origin Author Followers (Thousands)")
     ax.set_ylim(0, max(med_k) * 1.18)
-    ax.set_title("Origin Author Influence by Cascade Structure\n(Branching vs. Star-Like: p = 0.042)")
+    ax.set_title("Origin Author Influence by Cascade Structure\n(Branching vs. Star-Like: p = 0.043)")
     ax.grid(axis="y", alpha=0.2)
     plt.tight_layout()
     fig.savefig(FIG_STRUCT_INFL, dpi=220, bbox_inches="tight")
@@ -522,14 +522,22 @@ def run_rq1_drift_plot(sample, cp):
     cp_covid["depth"] = pd.to_numeric(cp_covid["depth"], errors="coerce").fillna(0).astype(int)
     cp_covid["create_dt"] = pd.to_datetime(cp_covid["create_date"], errors="coerce", utc=True)
 
-    origins = (
-        cp_covid[cp_covid["depth"] == 0]
-        .sort_values(["claim_number", "create_dt"])
-        .drop_duplicates("claim_number")[["claim_number", "post_text"]]
-        .rename(columns={"post_text": "origin_text"})
-    )
-    df = sample.merge(origins, on="claim_number", how="left")
-    df["origin_text"] = df["origin_text"].fillna("").astype(str)
+    cp_covid["tweet_id_int"] = pd.to_numeric(cp_covid["tweet_id"], errors="coerce")
+    cp_covid["parent_id_int"] = pd.to_numeric(cp_covid["parent_id"], errors="coerce").fillna(0).astype(int)
+    parent_map = dict(zip(cp_covid["tweet_id_int"], cp_covid["parent_id_int"]))
+    text_map = dict(zip(cp_covid["tweet_id_int"], cp_covid["post_text"].fillna("").astype(str)))
+
+    def find_root(tid):
+        cur = tid
+        for _ in range(15):
+            pid = parent_map.get(cur, 0)
+            if pid == 0 or pid not in parent_map:
+                return cur
+            cur = pid
+        return cur
+
+    df = sample.copy()
+    df["origin_text"] = [text_map.get(find_root(int(tid)), "") for tid in df["tweet_id"]]
     df["child_text"] = df["child_text"].fillna("").astype(str)
 
     missing = [t for t in set(df["origin_text"]).union(set(df["child_text"])) if t and t not in emb_cache]
