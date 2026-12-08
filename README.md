@@ -15,11 +15,11 @@ An empirical social computing study analyzing how fact-checked COVID-19 claims e
 ## Key Findings
 
 1. **Drift Without Escalation (RQ1):** Posts drift semantically further from the depth-0 origin tweet at deeper hops (claim-level Wilcoxon $p = 0.0002$ across 26 claims reaching depth $\ge 4$), whereas toxicity ($p = 0.470$) and negative emotion ($p = 0.226$) do not escalate with depth. Apparent escalation in naive post-level tests disappears once posts are clustered within claims.
-2. **Cascade Structure & Origin Influence (RQ2):** Across all 184 COVID-19 claims, `43.5%` are Branching (`n=80`), `38.0%` are Star-Like (`n=70`), and `18.5%` are Isolated (`n=34`), with no conventionally significant true-vs.-false topological separation ($p \ge 0.059$). However, Branching cascades originate from significantly larger accounts than Star-Like broadcasts (`718K` vs. `184K` median origin followers, $p = 0.042$) and exhibit higher mean toxicity (`0.143` vs. `0.048`, $p = 0.017$).
-3. **The Audience Engagement Filter (RQ3):** Controlling for follower count, following-to-follower ratio, account age, hours since origin, depth, and Claim Fixed Effects ($N = 5,956$ pairs across 130 claims):
-   - **Semantic drift** penalizes engagement probability, more steeply in false-claim cascades ($p = 0.0055$ likes, $p = 0.0093$ retweets).
-   - **Negative emotion** selectively boosts like volume in false-claim cascades ($\beta = +0.218, p = 0.0048$), whereas **positive emotion** shows no fake-claim amplification ($p = 0.658$).
-   - **Overt toxicity** suppresses retweet volume among engaged posts ($\beta = -0.080, p = 0.00069$).
+2. **Cascade Structure & Origin Influence (RQ2):** Across all 184 COVID-19 claims, `42.9%` are Branching (`n=79`), `38.0%` are Star-Like (`n=70`), `18.5%` are Isolated (`n=34`), and `0.5%` are Narrow Multi-Hop (`n=1`), with no conventionally significant true-vs.-false topological separation ($p \ge 0.059$). However, Branching cascades originate from significantly larger accounts than Star-Like broadcasts (`718K` vs. `184K` median origin followers, $p = 0.043$), while higher unadjusted toxicity (`0.143` vs. `0.048`, $p = 0.017$) disappears after controlling for cascade size ($p = 0.730$).
+3. **The Audience Engagement Filter (RQ3):** Controlling for follower count, following-to-follower ratio, account age, hours since origin, text length, depth, and Claim Fixed Effects ($N = 5,956$ pairs across 130 claims, 32 simple-slope tests with BH-FDR):
+   - **Overt toxicity** is robustly associated with lower retweet volume among engaged false-claim posts ($\beta = -0.102, p_{\text{raw}} < 0.001, p_{\text{FDR}} = 0.016$; sole slope surviving strict FDR).
+   - **Negative sentiment** is associated with fewer likes among engaged true-claim posts ($\beta = -0.176, p_{\text{raw}} = 0.006, p_{\text{FDR}} = 0.064$) and near-zero change in false claims ($\beta = +0.031, p_{\text{raw}} = 0.403$; exploratory), while **positive sentiment** shows no significant association ($p_{\text{raw}} \ge 0.063$).
+   - **Semantic divergence** shows exploratory veracity-dependent slopes ($+3.4$ pp/SD likes in true claims, $p_{\text{FDR}} = 0.064$; $-1.5$ pp/SD retweets in false claims, $p_{\text{FDR}} = 0.173$).
 4. **External API Validation:** `unitary/toxic-bert` strongly correlates with the Google Perspective API across a stratified subset ($N = 298$, Pearson $r = 0.838$ for toxicity, $r = 0.873$ for profanity), and Perspective `TOXICITY` replicates the null depth result ($p = 0.901$).
 
 ---
@@ -83,7 +83,11 @@ Run commands from the repository root using the project virtual environment:
 # 4. Structure frequencies, origin influence, +ve/-ve emotion & linear plots
 .\.venv\Scripts\python.exe scripts\analysis\feedback_analyses.py
 
-# 5. Google Perspective API validation (requires PERSPECTIVE_API_KEY in .env; 60 RPM)
+# 5. Final paper simple slopes (BH-FDR), ancestor divergence, and size-controlled toxicity
+.\.venv\Scripts\python.exe scripts\analysis\reviewer_fix_checks.py
+.\.venv\Scripts\python.exe scripts\analysis\generate_full_rq3_table.py
+
+# 6. Google Perspective API validation (requires PERSPECTIVE_API_KEY in .env; 60 RPM)
 .\.venv\Scripts\python.exe scripts\analysis\run_perspective_validation.py --limit 300
 ```
 

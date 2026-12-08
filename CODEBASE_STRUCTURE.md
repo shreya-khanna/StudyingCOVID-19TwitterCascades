@@ -51,6 +51,11 @@ SocComp/
 
 - `run_comprehensive_analysis.py`: authoritative end-to-end scoring and cascade-shape workflow. It writes `data/offline_intensity_sample.csv`, `data/cascade_shape_metrics.csv`, and the current main figures.
 - `engagement_association_analysis.py`: claim-clustered logistic and OLS models for any engagement, positive engagement volume, and all-post log volume. It writes `data/engagement_association_results.csv`.
+- `paper_upgrade_checks.py`: controlled RQ3 models with user/timing controls and origin-to-child divergence checks.
+- `paper_final_tables.py`: Claim Fixed Effects RQ3 tables and RQ2 Mann-Whitney summary (`data/rq3_claim_fe_results.csv`, `data/rq2_cascade_summary.csv`).
+- `feedback_analyses.py`: 4-class cascade structure classification, origin influence, positive/negative emotion models, and publication figures.
+- `reviewer_fix_checks.py` & `generate_full_rq3_table.py`: text-length-controlled simple slopes with BH-FDR corrections (`data/rq3_full_appendix_table.csv`), ancestor-traced divergence, and size-controlled toxicity checks.
+- `run_perspective_validation.py`: Google Perspective API external validation (`data/perspective_scores.jsonl`, `data/perspective_validation_correlations.csv`).
 - `analysis_claim_level.py`: paired claim-level shallow-versus-deep Wilcoxon tests with bootstrap intervals.
 - `analysis_mixed_effects.py`: mixed-effects attempt plus claim-clustered OLS fallback for depth effects.
 - `analysis_post_types.py`: heuristic post-type sensitivity analysis. The raw dataset has no explicit edge-type column.
@@ -65,11 +70,9 @@ These scripts generate focused engagement and cascade-tree views. The comprehens
 
 - `data/offline_intensity_sample.csv`: current 6,009-pair scored sample used by the main follow-up analyses.
 - `data/cascade_shape_metrics.csv`: one row per COVID claim with size, maximum depth, breadth, star ratio, and structural virality.
-- `data/engagement_association_results.csv`: coefficients and clustered standard errors from the engagement models.
-- `data/offline_intensity_results.csv`: legacy 10-claim output from the earlier `offline_pipeline.py`; it uses a different schema and composite definition.
-- `data/pilot_intensity_sample.csv`: legacy pilot output.
-
-Do not mix `offline_intensity_results.csv` with `offline_intensity_sample.csv` in the paper. The former uses the older offline pipeline; the latter is the current comprehensive sample.
+- `data/cascade_structure_types.csv`: structure-type classification (`Isolated`, `Star-Like`, `Narrow Multi-Hop`, `Branching`) with origin user metadata.
+- `data/engagement_association_results.csv`: baseline clustered engagement model coefficients.
+- `data/rq3_claim_fe_results.csv` & `data/rq3_full_appendix_table.csv`: Claim Fixed Effects and BH-FDR corrected simple-slope results.
 
 ## Current figures
 
@@ -78,9 +81,8 @@ See `figures/README.md`. The main current figures are grouped into:
 - `figures/linguistic_intensity/`
 - `figures/engagement/`
 - `figures/cascade_structure/`
-- `figures/pilot/`
 
-The files in `figures/pilot/` and several older engagement/cascade variants are retained as presentation history, not as independent analyses.
+Legacy pilot figures are archived under `archive/legacy_figures/pilot/`.
 
 ## Archive policy
 
@@ -96,9 +98,9 @@ Nothing in the archive is required for the current RQ results. It is kept so tha
 
 | Question | Main evidence | Current status |
 |---|---|---|
-| RQ1: linguistic/hostility change with depth | `offline_intensity_sample.csv`, claim-level tests, clustered depth models | No robust monotonic escalation; semantic-change measure is saturated |
-| RQ2: true versus false cascade structure | `cascade_shape_metrics.csv` | Descriptive fake-versus-true differences, but current claim-level tests are not conventionally significant |
-| RQ3: linguistic features and engagement | `engagement_association_results.csv` | Semantic change is negatively associated with engagement probability; toxicity is not reliably associated; negative emotion predicts retweet probability |
+| RQ1: linguistic/hostility change with depth | `offline_intensity_sample.csv`, claim-level tests, ancestor-traced checks | Ancestor semantic divergence rises with depth ($p < 0.001$); toxicity and negative sentiment do not escalate |
+| RQ2: true versus false cascade structure | `cascade_shape_metrics.csv`, `cascade_structure_types.csv` | No significant true-vs-false topological separation; higher unadjusted branching toxicity reflects cascade size |
+| RQ3: linguistic features and engagement | `rq3_full_appendix_table.csv` | Overt toxicity suppresses retweet volume in engaged fake-claim posts ($p_{\text{FDR}} = 0.016$); divergence & negative sentiment show exploratory veracity-dependent patterns |
 
 ## Important interpretation constraints
 
