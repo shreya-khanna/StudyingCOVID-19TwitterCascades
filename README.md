@@ -2,6 +2,8 @@
 
 An empirical social computing study analyzing how fact-checked COVID-19 claims evolve structurally and linguistically as they propagate on Twitter—and how semantic drift, overt toxicity, and emotion shape audience engagement.
 
+> **Dataset Credit:** All claim labels, propagation trees, and pseudonymized user metadata come from the **FibVID** dataset by J. Kim, J. Aum, S. Lee, Y. Jang, E. Park, and D. Choi, *"FibVID: Comprehensive fake news diffusion dataset during the COVID-19 period,"* *Information Processing & Management*, vol. 58, no. 6, 2021 ([Zenodo](https://zenodo.org/record/4441391) · [GitHub](https://github.com/merry555/FibVID)).
+
 ---
 
 ## Research Questions
