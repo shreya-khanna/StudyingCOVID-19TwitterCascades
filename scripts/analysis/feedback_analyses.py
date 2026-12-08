@@ -251,7 +251,7 @@ def run_structure_analysis(cp, users, sample):
         ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 0.004, f"{val:.3f}", ha="center", va="bottom", fontsize=10, fontweight="bold")
     ax.set_ylabel("Median Claim-Level Toxicity (Toxic-BERT)")
     ax.set_ylim(0, max(med_tox) * 1.22)
-    ax.set_title("Toxicity by Cascade Structure (Excl. Chain-Like n=1)\n(Branching vs. Star-Like: p = 0.017)")
+    ax.set_title("Toxicity by Cascade Structure (Excl. Narrow Multi-Hop n=1)\n(Branching vs. Star-Like: p = 0.017)")
     ax.grid(axis="y", alpha=0.2)
     plt.tight_layout()
     fig.savefig(FIG_STRUCT_TOX, dpi=220, bbox_inches="tight")
@@ -354,7 +354,7 @@ def run_pos_neg_engagement(sample, cp, users):
 
     # Plot 2: Simple Self-Explanatory Grouped Bar Chart (Low vs High Feature -> % Engaged)
     features = [
-        ("semantic_change", "Semantic\nDrift"),
+        ("semantic_change", "Semantic\nDivergence"),
         ("child_toxicity", "Overt\nToxicity"),
         ("child_negative_emotion", "Negative\nEmotion"),
         ("child_positive_emotion", "Positive\nEmotion"),
@@ -429,21 +429,21 @@ def run_pos_neg_engagement(sample, cp, users):
             pred = logit_m.get_prediction(pred_df).summary_frame(alpha=0.05)
             ax.plot(grid_z, pred["predicted"], color=color, linewidth=2.2, label=lbl)
             ax.fill_between(grid_z, pred["ci_lower"], pred["ci_upper"], color=color, alpha=0.15)
-        ax.set_xlabel("Semantic Drift from Parent (Standard Deviations)")
+        ax.set_xlabel("Semantic Divergence from Parent (Standard Deviations)")
         ax.set_title(title_lbl)
         ax.grid(alpha=0.25)
         ax.legend(frameon=False, fontsize=8.5)
     axes[0].set_ylabel("Predicted Probability of Engagement")
     axes[0].set_ylim(0, 0.8)
-    fig.suptitle("Predicted Engagement Across Semantic Drift: Positive vs. Negative Tweets", fontsize=12, fontweight="bold", y=1.02)
+    fig.suptitle("Predicted Engagement Across Semantic Divergence: Positive vs. Negative Tweets", fontsize=12, fontweight="bold", y=1.02)
     plt.tight_layout()
     fig.savefig(FIG_PROBS, dpi=220, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved pos-vs-neg predicted probability plot -> {FIG_PROBS}")
 
     # Plot 4: Simple 3-bin (Low / Medium / High Drift) bar chart, no SDs or logit
-    df_c["drift_bin"] = pd.qcut(df_c["semantic_change"], q=3, labels=["Low Drift", "Medium Drift", "High Drift"])
-    bin_order = ["Low Drift", "Medium Drift", "High Drift"]
+    df_c["drift_bin"] = pd.qcut(df_c["semantic_change"], q=3, labels=["Low Divergence", "Medium Divergence", "High Divergence"])
+    bin_order = ["Low Divergence", "Medium Divergence", "High Divergence"]
     pos_sub = df_c[df_c["child_positive_emotion"] > df_c["child_negative_emotion"]]
     neg_sub = df_c[df_c["child_negative_emotion"] > df_c["child_positive_emotion"]]
 
@@ -468,7 +468,7 @@ def run_pos_neg_engagement(sample, cp, users):
         ax.legend(frameon=False, fontsize=8.5)
         ax.grid(axis="y", alpha=0.2)
 
-    fig.suptitle("Engagement Rate by Semantic Drift Level: Positive vs. Negative Tweets", fontsize=12, fontweight="bold", y=1.02)
+    fig.suptitle("Engagement Rate by Semantic Divergence Level: Positive vs. Negative Tweets", fontsize=12, fontweight="bold", y=1.02)
     plt.tight_layout()
     fig.savefig(FIG_DRIFT_BINS, dpi=220, bbox_inches="tight")
     plt.close(fig)
@@ -494,8 +494,8 @@ def run_pos_neg_engagement(sample, cp, users):
         h_vals = [(high_d[high_d["follower_tier"] == t][raw_col] > 0).mean() * 100 for t in tier_order]
         x = np.arange(len(tier_order))
         w = 0.35
-        b1 = ax.bar(x - w / 2, l_vals, width=w, color="#1D4ED8", label="Low Semantic Drift")
-        b2 = ax.bar(x + w / 2, h_vals, width=w, color="#94A3B8", label="High Semantic Drift")
+        b1 = ax.bar(x - w / 2, l_vals, width=w, color="#1D4ED8", label="Low Semantic Divergence")
+        b2 = ax.bar(x + w / 2, h_vals, width=w, color="#94A3B8", label="High Semantic Divergence")
         for rect in list(b1) + list(b2):
             ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height() + 1.0, f"{rect.get_height():.1f}%", ha="center", va="bottom", fontsize=8.5)
         ax.set_xticks(x)
@@ -506,7 +506,7 @@ def run_pos_neg_engagement(sample, cp, users):
         ax.legend(frameon=False, fontsize=8.5)
         ax.grid(axis="y", alpha=0.2)
 
-    fig.suptitle("Engagement by Author Follower Count & Semantic Drift (N=5,956)", fontsize=12, fontweight="bold", y=1.02)
+    fig.suptitle("Engagement by Author Follower Count & Semantic Divergence (N=5,956)", fontsize=12, fontweight="bold", y=1.02)
     plt.tight_layout()
     fig.savefig(FIG_FOLLOWERS_RQ3, dpi=220, bbox_inches="tight")
     plt.close(fig)
@@ -561,8 +561,8 @@ def run_rq1_drift_plot(sample, cp):
 
     fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.5), sharey=True)
     for ax, col, title_lbl in [
-        (axes[0], "origin_semantic_drift", "A. Semantic Drift from Origin Tweet (Depth 0)"),
-        (axes[1], "semantic_change", "B. Semantic Drift from Immediate Parent"),
+        (axes[0], "origin_semantic_drift", "A. Semantic Divergence from Origin Tweet (Depth 0)"),
+        (axes[1], "semantic_change", "B. Semantic Divergence from Immediate Parent"),
     ]:
         for ctype, color, marker in [("COVID Fake", "#DC2626", "o"), ("COVID True", "#25344B", "s")]:
             sub = df[df["claim_type"] == ctype]
@@ -586,9 +586,9 @@ def run_rq1_drift_plot(sample, cp):
         ax.set_title(title_lbl)
         ax.grid(alpha=0.25)
         ax.legend(frameon=False, loc="lower right")
-    axes[0].set_ylabel("Semantic Drift (1 - Cosine Similarity)")
+    axes[0].set_ylabel("Semantic Divergence (1 - Cosine Similarity)")
     axes[0].set_ylim(0.55, 0.96)
-    fig.suptitle("Linguistic Semantic Drift Across Cascade Depths 1-6 (95% Claim-Level CIs; Depth 6 = 3 Claims)", fontsize=11.5, fontweight="bold", y=1.02)
+    fig.suptitle("Linguistic Semantic Divergence Across Cascade Depths 1-6 (95% Claim-Level CIs; Depth 6 = 3 Claims)", fontsize=11.5, fontweight="bold", y=1.02)
     plt.tight_layout()
     FIG_ORIGIN_DRIFT.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIG_ORIGIN_DRIFT, dpi=220, bbox_inches="tight")
