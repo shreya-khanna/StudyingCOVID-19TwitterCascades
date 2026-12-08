@@ -206,7 +206,7 @@ fig.patch.set_facecolor("#FFFFFF")
 
 panel_specs = [
     (axes[0], G_star,   d_star,   pos_star,   12,  sz_star,  md_star,  "① Star-Like",   ct_star,  90),
-    (axes[1], G_chain,  d_chain,  pos_chain,  90,  sz_chain, md_chain, "② Chain-Like",  ct_chain, 140),
+    (axes[1], G_chain,  d_chain,  pos_chain,  90,  sz_chain, md_chain, "② Narrow Multi-Hop",  ct_chain, 140),
     (axes[2], G_branch, d_branch, pos_branch, 262, sz_branch,md_branch,"③ Branching",   ct_branch,18),
 ]
 
