@@ -93,4 +93,3 @@ Run commands from the repository root using the project virtual environment:
 .\.venv\Scripts\python.exe scripts\analysis\run_perspective_validation.py --limit 300
 ```
 
-> **Note:** Never commit or upload `.env` (API keys) or `.venv/` when sharing the repository or Google Drive submission folder.
